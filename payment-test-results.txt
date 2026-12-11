@@ -1,0 +1,544 @@
+[36m[1mi  emulators:[22m[39m Starting emulators: firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-vrent-payments", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m+  firestore:[22m[39m Firestore Emulator was started in standard edition.
+[32m[1m+  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode --test --test-reporter=spec security-tests/payments/payments.test.cjs[22m
+Γ£û 01 renter can read own payment (1799.4145ms)
+Γ£û 02 owner can read own payment (3.1176ms)
+Γ£û 03 unrelated renter cannot read payment (0.1619ms)
+Γ£û 04 unrelated owner cannot read payment (0.0693ms)
+Γ£û 05 unauthenticated user cannot read payment (0.094ms)
+Γ£û 06 regular admin cannot read payment (0.0451ms)
+Γ£û 07 super admin can read payment (0.0509ms)
+Γ£û 08 suspended renter cannot read own payment (0.0409ms)
+Γ£û 09 suspended owner cannot read own payment (0.0835ms)
+Γ£û 10 suspended super admin cannot read payment (0.0734ms)
+Γ£û 11 missing user profile cannot read payment (0.0364ms)
+Γ£û 12 renter can query own payments (0.03ms)
+Γ£û 13 owner can query own payments (0.0478ms)
+Γ£û 14 renter cannot query all payments (0.0277ms)
+Γ£û 15 owner cannot query another owner payments (0.0244ms)
+Γ£û 16 super admin can query all payments (0.0319ms)
+Γ£û 17 renter cannot create payment directly (0.0274ms)
+Γ£û 18 owner cannot create payment directly (0.0215ms)
+Γ£û 19 renter cannot change payment amount (0.0205ms)
+Γ£û 20 renter cannot verify own payment (0.0206ms)
+Γ£û 21 owner cannot bypass backend verification (0.0198ms)
+Γ£û 22 renter cannot submit payment directly (0.0239ms)
+Γ£û 23 owner cannot change renter identity (0.02ms)
+Γ£û 24 super admin cannot modify payment directly (0.0203ms)
+Γ£û 25 owner cannot delete payment (0.02ms)
+Γ£û 26 renter cannot delete verified payment (0.0198ms)
+Γ£û 27 renter can read own receipt (0.02ms)
+Γ£û 28 owner can read own receipt (0.0193ms)
+Γ£û 29 unrelated renter cannot read receipt (0.0198ms)
+Γ£û 30 unrelated owner cannot read receipt (0.0202ms)
+Γ£û 31 guest cannot read receipt (0.0199ms)
+Γ£û 32 regular admin cannot read receipt (0.0206ms)
+Γ£û 33 super admin can read receipt (0.0264ms)
+Γ£û 34 suspended renter cannot read own receipt (0.0196ms)
+Γ£û 35 renter cannot generate fake receipt (0.0198ms)
+Γ£û 36 owner cannot generate receipt directly (0.0356ms)
+Γ£û 37 owner cannot modify issued receipt (0.0222ms)
+Γ£û 38 super admin cannot delete receipt (0.0229ms)
+Γ£û 39 renter can query own receipts (0.0201ms)
+Γ£û 40 renter cannot query all receipts (0.0204ms)
+Γ£û payment_reference_locks: renter cannot read (0.0202ms)
+Γ£û payment_reference_locks: owner cannot create (0.0204ms)
+Γ£û payment_reference_locks: super admin cannot modify (0.0202ms)
+Γ£û payment_reference_locks: super admin cannot delete (0.0248ms)
+Γ£û payment_billing_locks: renter cannot read (0.0196ms)
+Γ£û payment_billing_locks: owner cannot create (0.0214ms)
+Γ£û payment_billing_locks: super admin cannot modify (0.0205ms)
+Γ£û payment_billing_locks: super admin cannot delete (0.0202ms)
+Γ£û payment_audit_logs: renter cannot read (0.0208ms)
+Γ£û payment_audit_logs: owner cannot create (0.0216ms)
+Γ£û payment_audit_logs: super admin cannot modify (0.02ms)
+Γ£û payment_audit_logs: super admin cannot delete (0.0226ms)
+Γä╣ tests 52
+Γä╣ suites 0
+Γä╣ pass 0
+Γä╣ fail 52
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 2443.529
+
+Γ£û failing tests:
+
+test at security-tests\payments\payments.test.cjs:266:1
+Γ£û 01 renter can read own payment (1799.4145ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:272:1
+Γ£û 02 owner can read own payment (3.1176ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:278:1
+Γ£û 03 unrelated renter cannot read payment (0.1619ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:284:1
+Γ£û 04 unrelated owner cannot read payment (0.0693ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:290:1
+Γ£û 05 unauthenticated user cannot read payment (0.094ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:296:1
+Γ£û 06 regular admin cannot read payment (0.0451ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:302:1
+Γ£û 07 super admin can read payment (0.0509ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:308:1
+Γ£û 08 suspended renter cannot read own payment (0.0409ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:314:1
+Γ£û 09 suspended owner cannot read own payment (0.0835ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:320:1
+Γ£û 10 suspended super admin cannot read payment (0.0734ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:326:1
+Γ£û 11 missing user profile cannot read payment (0.0364ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:334:1
+Γ£û 12 renter can query own payments (0.03ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:345:1
+Γ£û 13 owner can query own payments (0.0478ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:356:1
+Γ£û 14 renter cannot query all payments (0.0277ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:362:1
+Γ£û 15 owner cannot query another owner payments (0.0244ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:373:1
+Γ£û 16 super admin can query all payments (0.0319ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:381:1
+Γ£û 17 renter cannot create payment directly (0.0274ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:390:1
+Γ£û 18 owner cannot create payment directly (0.0215ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:399:1
+Γ£û 19 renter cannot change payment amount (0.0205ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:407:1
+Γ£û 20 renter cannot verify own payment (0.0206ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:416:1
+Γ£û 21 owner cannot bypass backend verification (0.0198ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:426:1
+Γ£û 22 renter cannot submit payment directly (0.0239ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:437:1
+Γ£û 23 owner cannot change renter identity (0.02ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:445:1
+Γ£û 24 super admin cannot modify payment directly (0.0203ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:453:1
+Γ£û 25 owner cannot delete payment (0.02ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:459:1
+Γ£û 26 renter cannot delete verified payment (0.0198ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:467:1
+Γ£û 27 renter can read own receipt (0.02ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:473:1
+Γ£û 28 owner can read own receipt (0.0193ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:479:1
+Γ£û 29 unrelated renter cannot read receipt (0.0198ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:485:1
+Γ£û 30 unrelated owner cannot read receipt (0.0202ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:491:1
+Γ£û 31 guest cannot read receipt (0.0199ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:497:1
+Γ£û 32 regular admin cannot read receipt (0.0206ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:503:1
+Γ£û 33 super admin can read receipt (0.0264ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:509:1
+Γ£û 34 suspended renter cannot read own receipt (0.0196ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:515:1
+Γ£û 35 renter cannot generate fake receipt (0.0198ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:524:1
+Γ£û 36 owner cannot generate receipt directly (0.0356ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:533:1
+Γ£û 37 owner cannot modify issued receipt (0.0222ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:541:1
+Γ£û 38 super admin cannot delete receipt (0.0229ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:547:1
+Γ£û 39 renter can query own receipts (0.0201ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:558:1
+Γ£û 40 renter cannot query all receipts (0.0204ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:572:3
+Γ£û payment_reference_locks: renter cannot read (0.0202ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:578:3
+Γ£û payment_reference_locks: owner cannot create (0.0204ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:587:3
+Γ£û payment_reference_locks: super admin cannot modify (0.0202ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:596:3
+Γ£û payment_reference_locks: super admin cannot delete (0.0248ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:572:3
+Γ£û payment_billing_locks: renter cannot read (0.0196ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:578:3
+Γ£û payment_billing_locks: owner cannot create (0.0214ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:587:3
+Γ£û payment_billing_locks: super admin cannot modify (0.0205ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:596:3
+Γ£û payment_billing_locks: super admin cannot delete (0.0202ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:572:3
+Γ£û payment_audit_logs: renter cannot read (0.0208ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:578:3
+Γ£û payment_audit_logs: owner cannot create (0.0216ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:587:3
+Γ£û payment_audit_logs: super admin cannot modify (0.02ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+
+test at security-tests\payments\payments.test.cjs:596:3
+Γ£û payment_audit_logs: super admin cannot delete (0.0226ms)
+  Error: {"error":{"code":400,"message":"Error compiling rules:\nL3157:1 Unexpected '<EOF>'.\nL3157:1 missing '}' at '<EOF>'","status":"INVALID_ARGUMENT"}}
+      at loadFirestoreRules (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:406:15)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async initializeTestEnvironment (D:\vrent_native\security-tests\node_modules\@firebase\rules-unit-testing\dist\index.cjs.js:490:9)
+      at async TestContext.<anonymous> (D:\vrent_native\security-tests\payments\payments.test.cjs:116:17)
+      at async TestHook.run (node:internal/test_runner/test:1409:7)
+[33m[1m! [22m[39m Script exited unsuccessfully (code 1)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[33m[1m! [22m[39m Firestore Emulator has exited upon receiving signal: SIGINT
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator
+
+[1m[31mError:[39m[22m Script "[1mnode --test --test-reporter=spec security-tests/payments/payments.test.cjs[22m" exited with code 1

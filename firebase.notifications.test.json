@@ -1,0 +1,23 @@
+{
+  "firestore": {
+    "rules": "firestore.notifications.candidate.rules"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9196
+    },
+    "firestore": {
+      "port": 8186
+    },
+    "hub": {
+      "port": 4506
+    },
+    "logging": {
+      "port": 4606
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  }
+}

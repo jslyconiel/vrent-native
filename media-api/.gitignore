@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.local
+.env.production
+!.env.example
+*.log
+service-account*.json.env.*
+!.env.production.example
+*.pem
+*.key
+*.p12
+*.bak
+*firebase-adminsdk*.json
+logs/
+coverage/

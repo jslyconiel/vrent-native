@@ -1,0 +1,4163 @@
+========================================
+D:\vrent_native\media-api\src\config\storage-key-policy.cjs
+========================================
+
+"use strict";
+
+const { randomUUID } = require("node:crypto");
+
+const ALLOWED_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "mp4",
+]);
+
+const FINALIZED_EXTENSIONS = new Set([
+  "webp",
+  "jpg",
+  "mp4",
+]);
+
+class StorageKeyError extends Error {
+  constructor(message) {
+    super(message);
+
+    this.name = "StorageKeyError";
+    this.code = "INVALID_STORAGE_KEY";
+    this.statusCode = 400;
+  }
+}
+
+function validateSegment(value, label) {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 128 ||
+    !/^[A-Za-z0-9_-]+$/.test(value)
+  ) {
+    throw new StorageKeyError(
+      `Invalid ${label}.`
+    );
+  }
+
+  return value;
+}
+
+function validateExtension(
+  value,
+  allowed = ALLOWED_EXTENSIONS
+) {
+  if (typeof value !== "string") {
+    throw new StorageKeyError(
+      "Invalid file extension."
+    );
+  }
+
+  const extension = value.toLowerCase();
+
+  if (!allowed.has(extension)) {
+    throw new StorageKeyError(
+      "Unsupported file extension."
+    );
+  }
+
+  return extension;
+}
+
+function validateUuid(value, label) {
+  if (
+    typeof value !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value
+    )
+  ) {
+    throw new StorageKeyError(
+      `Invalid ${label}.`
+    );
+  }
+
+  return value;
+}
+
+function createStagingPrefix({
+  ownerId,
+  propertyId,
+  sessionId,
+}) {
+  const owner = validateSegment(
+    ownerId,
+    "owner ID"
+  );
+
+  const property = validateSegment(
+    propertyId,
+    "property ID"
+  );
+
+  const session = validateUuid(
+    sessionId,
+    "session ID"
+  );
+
+  return `staging/${owner}/${property}/${session}/`;
+}
+
+function createStagingKey({
+  ownerId,
+  propertyId,
+  sessionId,
+  extension,
+}) {
+  const prefix = createStagingPrefix({
+    ownerId,
+    propertyId,
+    sessionId,
+  });
+
+  const ext = validateExtension(extension);
+
+  return `${prefix}original.${ext}`;
+}
+
+function createFinalizedPrefix({
+  ownerId,
+  propertyId,
+  mediaId,
+}) {
+  const owner = validateSegment(
+    ownerId,
+    "owner ID"
+  );
+
+  const property = validateSegment(
+    propertyId,
+    "property ID"
+  );
+
+  const media = validateSegment(
+    mediaId,
+    "media ID"
+  );
+
+  return (
+    `properties/${owner}/${property}/` +
+    `finalized/${media}/`
+  );
+}
+
+function createFinalizedKey({
+  ownerId,
+  propertyId,
+  mediaId,
+  extension,
+}) {
+  const prefix = createFinalizedPrefix({
+    ownerId,
+    propertyId,
+    mediaId,
+  });
+
+  const ext = validateExtension(
+    extension,
+    FINALIZED_EXTENSIONS
+  );
+
+  return `${prefix}${randomUUID()}.${ext}`;
+}
+
+function isStagingKey(key) {
+  if (typeof key !== "string") {
+    return false;
+  }
+
+  const parts = key.split("/");
+
+  if (
+    parts.length !== 5 ||
+    parts[0] !== "staging"
+  ) {
+    return false;
+  }
+
+  const match = /^original\.([a-z0-9]+)$/.exec(
+    parts[4]
+  );
+
+  if (!match) {
+    return false;
+  }
+
+  try {
+    return key === createStagingKey({
+      ownerId: parts[1],
+      propertyId: parts[2],
+      sessionId: parts[3],
+      extension: match[1],
+    });
+  } catch {
+    return false;
+  }
+}
+
+function isFinalizedKey(key) {
+  if (typeof key !== "string") {
+    return false;
+  }
+
+  const parts = key.split("/");
+
+  if (
+    parts.length !== 6 ||
+    parts[0] !== "properties" ||
+    parts[3] !== "finalized"
+  ) {
+    return false;
+  }
+
+  const match =
+    /^([0-9a-f-]+)\.([a-z0-9]+)$/i.exec(
+      parts[5]
+    );
+
+  if (!match) {
+    return false;
+  }
+
+  try {
+    const prefix = createFinalizedPrefix({
+      ownerId: parts[1],
+      propertyId: parts[2],
+      mediaId: parts[4],
+    });
+
+    const fileId = validateUuid(
+      match[1],
+      "file ID"
+    );
+
+    const extension = validateExtension(
+      match[2],
+      FINALIZED_EXTENSIONS
+    );
+
+    return key === `${prefix}${fileId}.${extension}`;
+  } catch {
+    return false;
+  }
+}
+
+function assertStagingKey(
+  key,
+  { ownerId, propertyId, sessionId }
+) {
+  if (!isStagingKey(key)) {
+    throw new StorageKeyError(
+      "Invalid staging object."
+    );
+  }
+
+  const prefix = createStagingPrefix({
+    ownerId,
+    propertyId,
+    sessionId,
+  });
+
+  if (!key.startsWith(prefix)) {
+    throw new StorageKeyError(
+      "Staging object ownership mismatch."
+    );
+  }
+
+  return key;
+}
+
+function assertFinalizedKey(
+  key,
+  { ownerId, propertyId, mediaId }
+) {
+  if (!isFinalizedKey(key)) {
+    throw new StorageKeyError(
+      "Invalid finalized object."
+    );
+  }
+
+  const prefix = createFinalizedPrefix({
+    ownerId,
+    propertyId,
+    mediaId,
+  });
+
+  if (!key.startsWith(prefix)) {
+    throw new StorageKeyError(
+      "Finalized object ownership mismatch."
+    );
+  }
+
+  return key;
+}
+
+module.exports = {
+  StorageKeyError,
+  createStagingPrefix,
+  createStagingKey,
+  createFinalizedPrefix,
+  createFinalizedKey,
+  isStagingKey,
+  isFinalizedKey,
+  assertStagingKey,
+  assertFinalizedKey,
+};
+========================================
+D:\vrent_native\media-api\src\config\storage.cjs
+========================================
+const {
+  S3Client,
+} = require('@aws-sdk/client-s3');
+
+const required = [
+  'B2_KEY_ID',
+  'B2_APPLICATION_KEY',
+  'B2_BUCKET_NAME',
+  'B2_ENDPOINT',
+  'B2_REGION',
+];
+
+for (const key of required) {
+  const value = process.env[key];
+
+  if (
+    !value
+    || value.startsWith('YOUR_')
+  ) {
+    throw new Error(
+      `Missing storage configuration: ${key}`
+    );
+  }
+}
+
+const endpoint = new URL(
+  process.env.B2_ENDPOINT
+);
+
+if (endpoint.protocol !== 'https:') {
+  throw new Error(
+    'Storage endpoint must use HTTPS.'
+  );
+}
+
+const bucket =
+  process.env.B2_BUCKET_NAME;
+
+const storage = new S3Client({
+  region: process.env.B2_REGION,
+
+  endpoint: endpoint.toString(),
+
+  forcePathStyle: true,
+
+  credentials: {
+    accessKeyId:
+      process.env.B2_KEY_ID,
+
+    secretAccessKey:
+      process.env.B2_APPLICATION_KEY,
+  },
+
+  requestChecksumCalculation:
+    'WHEN_REQUIRED',
+
+  responseChecksumValidation:
+    'WHEN_REQUIRED',
+});
+
+module.exports = {
+  storage,
+  bucket,
+};
+========================================
+D:\vrent_native\media-api\src\config\upload-policy.cjs
+========================================
+const uploadEnabled =
+  process.env.MEDIA_UPLOAD_ENABLED === 'true';
+
+const uploadUrlSeconds = Number(
+  process.env.MEDIA_UPLOAD_URL_SECONDS || 300
+);
+
+if (
+  !Number.isSafeInteger(uploadUrlSeconds) ||
+  uploadUrlSeconds < 60 ||
+  uploadUrlSeconds > 900
+) {
+  throw new Error(
+    'MEDIA_UPLOAD_URL_SECONDS must be between 60 and 900.'
+  );
+}
+
+// Temporary safety gate.
+// Remove only after completion verification,
+// cleanup and integration testing are implemented.
+
+const uploadPipelineReady = false;
+
+const UPLOAD_POLICY = Object.freeze({
+  enabled:
+    uploadEnabled && uploadPipelineReady,
+
+  requestedEnabled:
+    uploadEnabled,
+
+  pipelineReady:
+    uploadPipelineReady,
+
+  urlSeconds:
+    uploadUrlSeconds,
+
+  readUrlSeconds: 900,
+});
+
+module.exports = {
+  UPLOAD_POLICY,
+};
+========================================
+D:\vrent_native\media-api\src\services\cleanup-queue-service.cjs
+========================================
+const {
+  randomUUID,
+} = require('node:crypto');
+
+const {
+  Timestamp,
+  FieldValue,
+} = require('firebase-admin/firestore');
+
+const {
+  db,
+} = require('../config/firebase.cjs');
+
+const {
+  MEDIA_CONFIG,
+} = require('../config/media.cjs');
+
+const {
+  deleteAllObjectVersions,
+} = require('./storage-cleanup-service.cjs');
+
+const MAX_ATTEMPTS = 10;
+
+const LEASE_MS = 10 * 60 * 1000;
+
+// ==========================================
+// CLAIM CLEANUP TASK
+// ==========================================
+
+async function claimCleanupTask(taskId) {
+  const taskRef = db
+    .collection(MEDIA_CONFIG.cleanupCollection)
+    .doc(taskId);
+
+  const claimId = randomUUID();
+
+  return db.runTransaction(async transaction => {
+    const snapshot =
+      await transaction.get(taskRef);
+
+    if (!snapshot.exists) {
+      return null;
+    }
+
+    const task = snapshot.data();
+
+    const now = Date.now();
+
+    const pending =
+      task.status === 'pending' &&
+      task.notBefore.toMillis() <= now;
+
+    const abandoned =
+      task.status === 'processing' &&
+      task.leaseExpiresAt &&
+      task.leaseExpiresAt.toMillis() <= now;
+
+    if (!pending && !abandoned) {
+      return null;
+    }
+
+    if (task.attempts >= MAX_ATTEMPTS) {
+      transaction.update(taskRef, {
+        status: 'failed',
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      });
+
+      return null;
+    }
+
+    const sessionRef = db
+      .collection(MEDIA_CONFIG.sessionsCollection)
+      .doc(task.sessionId);
+
+    const sessionSnapshot =
+      await transaction.get(sessionRef);
+
+    if (!sessionSnapshot.exists) {
+      throw new Error(
+        'Cleanup session is missing.'
+      );
+    }
+
+    const session = sessionSnapshot.data();
+
+    if (
+      task.ownerId !== session.ownerId ||
+      task.propertyId !== session.propertyId
+    ) {
+      throw new Error(
+        'Cleanup ownership mismatch.'
+      );
+    }
+
+    const temporaryAllowed =
+      task.type === 'temporary_upload' &&
+      task.objectKey === session.objectKey &&
+      ['completed', 'expired'].includes(
+        session.status
+      );
+
+    const finalizedAllowed =
+      task.type === 'abandoned_finalized' &&
+      task.objectKey === session.finalizedObjectKey &&
+      session.status === 'expired';
+
+    if (!temporaryAllowed && !finalizedAllowed) {
+      throw new Error(
+        'Cleanup target is not authorized.'
+      );
+    }
+
+    const mediaRef = db
+      .collection('rooms')
+      .doc(session.propertyId)
+      .collection('media')
+      .doc(session.mediaId);
+
+    const mediaSnapshot =
+      await transaction.get(mediaRef);
+
+    const media = mediaSnapshot.data();
+
+    if (
+      media?.status === 'ready' &&
+      media.objectKey === task.objectKey
+    ) {
+      throw new Error(
+        'Cannot delete finalized ready media.'
+      );
+    }
+
+    transaction.update(taskRef, {
+      status: 'processing',
+
+      claimId,
+
+      attempts: task.attempts + 1,
+
+      leaseExpiresAt: Timestamp.fromMillis(
+        now + LEASE_MS
+      ),
+
+      updatedAt:
+        FieldValue.serverTimestamp(),
+    });
+
+    return {
+      ...task,
+
+      taskId,
+
+      claimId,
+
+      attempts: task.attempts + 1,
+    };
+  });
+}
+
+// ==========================================
+// UPDATE CLEANUP RESULT
+// ==========================================
+
+async function finishCleanupTask(
+  claim,
+  error = null
+) {
+  const taskRef = db
+    .collection(MEDIA_CONFIG.cleanupCollection)
+    .doc(claim.taskId);
+
+  return db.runTransaction(async transaction => {
+    const snapshot =
+      await transaction.get(taskRef);
+
+    if (!snapshot.exists) {
+      return false;
+    }
+
+    const task = snapshot.data();
+
+    if (
+      task.status !== 'processing' ||
+      task.claimId !== claim.claimId
+    ) {
+      return false;
+    }
+
+    if (!error) {
+      transaction.update(taskRef, {
+        status: 'completed',
+
+        completedAt:
+          FieldValue.serverTimestamp(),
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+
+        leaseExpiresAt: null,
+
+        lastError: '',
+      });
+
+      return true;
+    }
+
+    const exhausted =
+      claim.attempts >= MAX_ATTEMPTS;
+
+    const retryDelay = Math.min(
+      60 * 60 * 1000,
+
+      60000 * Math.pow(
+        2,
+        claim.attempts
+      )
+    );
+
+    transaction.update(taskRef, {
+      status: exhausted
+        ? 'failed'
+        : 'pending',
+
+      lastError: String(
+        error.message || 'Cleanup failed.'
+      ).slice(0, 500),
+
+      notBefore: Timestamp.fromMillis(
+        Date.now() + retryDelay
+      ),
+
+      leaseExpiresAt: null,
+
+      updatedAt:
+        FieldValue.serverTimestamp(),
+    });
+
+    return false;
+  });
+}
+
+// ==========================================
+// PROCESS ONE CLEANUP TASK
+// ==========================================
+
+async function processCleanupTask(taskId) {
+  const claim =
+    await claimCleanupTask(taskId);
+
+  if (!claim) {
+    return false;
+  }
+
+  try {
+    await deleteAllObjectVersions(
+      claim.objectKey
+    );
+
+    return finishCleanupTask(claim);
+  } catch (error) {
+    console.error(
+      'Storage cleanup failed:',
+      taskId,
+      error.message
+    );
+
+    return finishCleanupTask(
+      claim,
+      error
+    );
+  }
+}
+
+// ==========================================
+// PROCESS CLEANUP QUEUE
+// ==========================================
+
+async function processCleanupQueue() {
+  const queue = db.collection(
+    MEDIA_CONFIG.cleanupCollection
+  );
+
+  const now = Timestamp.now();
+
+  const [
+    pending,
+    abandoned,
+  ] = await Promise.all([
+    queue
+      .where('status', '==', 'pending')
+      .where('notBefore', '<=', now)
+      .limit(25)
+      .get(),
+
+    queue
+      .where('status', '==', 'processing')
+      .where('leaseExpiresAt', '<=', now)
+      .limit(25)
+      .get(),
+  ]);
+
+  let completed = 0;
+
+  for (const document of [
+    ...pending.docs,
+    ...abandoned.docs,
+  ]) {
+    try {
+      const result =
+        await processCleanupTask(
+          document.id
+        );
+
+      if (result) {
+        completed++;
+      }
+    } catch (error) {
+      console.error(
+        'Cleanup task error:',
+        document.id,
+        error.message
+      );
+    }
+  }
+
+  return completed;
+}
+
+module.exports = {
+  claimCleanupTask,
+  finishCleanupTask,
+  processCleanupTask,
+  processCleanupQueue,
+};
+========================================
+D:\vrent_native\media-api\src\services\cleanup-worker.cjs
+========================================
+const {
+  recoverExpiredSessions,
+} = require('./session-recovery-service.cjs');
+
+const {
+  processCleanupQueue,
+} = require('./cleanup-queue-service.cjs');
+
+const INTERVAL_MS = 5 * 60 * 1000;
+
+let timer = null;
+
+let running = false;
+
+// ==========================================
+// EXECUTE CLEANUP CYCLE
+// ==========================================
+
+async function runCleanupCycle() {
+  if (running) {
+    return;
+  }
+
+  running = true;
+
+  try {
+    const recovered =
+      await recoverExpiredSessions();
+
+    const cleaned =
+      await processCleanupQueue();
+
+    if (recovered > 0 || cleaned > 0) {
+      console.log(
+        '[MEDIA CLEANUP]',
+        `Recovered: ${recovered}`,
+        `Cleaned: ${cleaned}`
+      );
+    }
+
+    return {
+      recovered,
+      cleaned,
+    };
+  } catch (error) {
+    console.error(
+      '[MEDIA CLEANUP ERROR]',
+      error.message
+    );
+  } finally {
+    running = false;
+  }
+}
+
+// ==========================================
+// START CLEANUP WORKER
+// ==========================================
+
+function startCleanupWorker() {
+  if (timer) {
+    return;
+  }
+
+  if (
+    process.env.MEDIA_CLEANUP_ENABLED !== 'true'
+  ) {
+    console.log(
+      '[MEDIA CLEANUP] Worker disabled.'
+    );
+
+    return;
+  }
+
+  console.log(
+    '[MEDIA CLEANUP] Worker started.'
+  );
+
+  void runCleanupCycle();
+
+  timer = setInterval(
+    () => void runCleanupCycle(),
+    INTERVAL_MS
+  );
+
+  timer.unref?.();
+}
+
+// ==========================================
+// STOP CLEANUP WORKER
+// ==========================================
+
+function stopCleanupWorker() {
+  if (timer) {
+    clearInterval(timer);
+
+    timer = null;
+  }
+
+  console.log(
+    '[MEDIA CLEANUP] Worker stopped.'
+  );
+}
+
+module.exports = {
+  runCleanupCycle,
+  startCleanupWorker,
+  stopCleanupWorker,
+};
+========================================
+D:\vrent_native\media-api\src\services\file-verification-service.cjs
+========================================
+const sharp = require('sharp');
+
+const {
+  MEDIA_LIMITS,
+} = require('../config/media.cjs');
+
+class FileVerificationError extends Error {
+  constructor(
+    message,
+    code = 'FILE_VERIFICATION_FAILED'
+  ) {
+    super(message);
+
+    this.name = 'FileVerificationError';
+    this.code = code;
+    this.statusCode = 422;
+  }
+}
+
+// ==========================================
+// SUPPORTED CONTENT TYPES
+// ==========================================
+
+const SUPPORTED_TYPES = {
+  image: [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  ],
+
+  panorama: [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  ],
+
+  video: [
+    'video/mp4',
+    'video/webm',
+  ],
+};
+
+// ==========================================
+// VERIFY BINARY FILE CONTENT
+// ==========================================
+
+async function verifyFile({
+  buffer,
+  mediaType,
+  contentType,
+  expectedSize,
+}) {
+  if (
+    !Object.hasOwn(
+      SUPPORTED_TYPES,
+      mediaType
+    )
+  ) {
+    throw new FileVerificationError(
+      'Unsupported media type.',
+      'INVALID_MEDIA_TYPE'
+    );
+  }
+
+  if (
+    !Buffer.isBuffer(buffer) ||
+    buffer.length === 0
+  ) {
+    throw new FileVerificationError(
+      'The uploaded file is empty.',
+      'EMPTY_FILE'
+    );
+  }
+
+  if (
+    buffer.length !== expectedSize
+  ) {
+    throw new FileVerificationError(
+      'Uploaded file size does not match.',
+      'FILE_SIZE_MISMATCH'
+    );
+  }
+
+  if (
+    buffer.length >
+    MEDIA_LIMITS[mediaType].maximumBytes
+  ) {
+    throw new FileVerificationError(
+      'Uploaded file exceeds the size limit.',
+      'FILE_TOO_LARGE'
+    );
+  }
+
+  const {
+    fileTypeFromBuffer,
+  } = await import('file-type');
+
+  let detected;
+
+  try {
+    detected =
+      await fileTypeFromBuffer(buffer);
+  } catch {
+    throw new FileVerificationError(
+      'Unable to identify the file format.',
+      'INVALID_FILE_CONTENT'
+    );
+  }
+
+  if (!detected) {
+    throw new FileVerificationError(
+      'Unrecognized file format.',
+      'UNKNOWN_FILE_FORMAT'
+    );
+  }
+
+  if (
+    !SUPPORTED_TYPES[mediaType]
+      .includes(detected.mime)
+  ) {
+    throw new FileVerificationError(
+      'The actual file format is unsupported.',
+      'UNSUPPORTED_FILE_FORMAT'
+    );
+  }
+
+  if (detected.mime !== contentType) {
+    throw new FileVerificationError(
+      'Declared content type does not match the file.',
+      'CONTENT_TYPE_MISMATCH'
+    );
+  }
+
+  // Video signature detection alone is
+  // insufficient for final publication.
+
+  if (mediaType === 'video') {
+    throw new FileVerificationError(
+      'Full video verification is not enabled yet.',
+      'VIDEO_VERIFICATION_PENDING'
+    );
+  }
+
+  return verifyImage({
+    buffer,
+    mediaType,
+    detected,
+  });
+}
+
+// ==========================================
+// VERIFY IMAGE CONTENT
+// ==========================================
+
+async function verifyImage({
+  buffer,
+  mediaType,
+  detected,
+}) {
+  let metadata;
+
+  try {
+    metadata = await sharp(buffer, {
+      failOn: 'warning',
+      limitInputPixels: 40000000,
+    }).metadata();
+  } catch {
+    throw new FileVerificationError(
+      'The image cannot be decoded.',
+      'INVALID_IMAGE'
+    );
+  }
+
+  const width = metadata.width || 0;
+  const height = metadata.height || 0;
+
+  if (
+    width < 200 ||
+    height < 200
+  ) {
+    throw new FileVerificationError(
+      'Image resolution is too small.',
+      'IMAGE_TOO_SMALL'
+    );
+  }
+
+  if (
+    width > 12000 ||
+    height > 12000 ||
+    width * height > 40000000
+  ) {
+    throw new FileVerificationError(
+      'Image resolution exceeds the limit.',
+      'IMAGE_TOO_LARGE'
+    );
+  }
+
+  if ((metadata.pages || 1) > 1) {
+    throw new FileVerificationError(
+      'Animated images are not supported.',
+      'ANIMATED_IMAGE'
+    );
+  }
+
+  if (mediaType === 'panorama') {
+    const ratio = width / height;
+
+    if (
+      ratio < 1.95 ||
+      ratio > 2.05
+    ) {
+      throw new FileVerificationError(
+        '360-degree panoramas must use a 2:1 aspect ratio.',
+        'INVALID_PANORAMA_RATIO'
+      );
+    }
+
+    if (
+      width < 2048 ||
+      height < 1024
+    ) {
+      throw new FileVerificationError(
+        'Panorama resolution must be at least 2048 x 1024.',
+        'PANORAMA_TOO_SMALL'
+      );
+    }
+  }
+
+  // Re-encode instead of publishing the
+  // original untrusted uploaded bytes.
+  // Sharp strips metadata by default.
+
+  let output;
+
+  try {
+    output = await sharp(buffer, {
+      failOn: 'warning',
+      limitInputPixels: 40000000,
+    })
+      .rotate()
+      .resize({
+        width:
+          mediaType === 'panorama'
+            ? 8192
+            : 1920,
+
+        height:
+          mediaType === 'panorama'
+            ? 4096
+            : 1920,
+
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+      .webp({
+        quality: 85,
+      })
+      .toBuffer({
+        resolveWithObject: true,
+      });
+  } catch {
+    throw new FileVerificationError(
+      'Image processing failed.',
+      'IMAGE_PROCESSING_FAILED'
+    );
+  }
+
+  if (
+    mediaType === 'panorama' &&
+    (
+      output.info.width /
+        output.info.height < 1.95 ||
+      output.info.width /
+        output.info.height > 2.05
+    )
+  ) {
+    throw new FileVerificationError(
+      'Processed panorama has an invalid aspect ratio.',
+      'INVALID_PANORAMA_RATIO'
+    );
+  }
+
+  if (
+    output.data.length >
+    MEDIA_LIMITS[mediaType].maximumBytes
+  ) {
+    throw new FileVerificationError(
+      'Processed image exceeds the size limit.',
+      'PROCESSED_FILE_TOO_LARGE'
+    );
+  }
+
+  return {
+    verified: true,
+
+    originalContentType:
+      detected.mime,
+
+    contentType: 'image/webp',
+
+    extension: 'webp',
+
+    buffer: output.data,
+
+    fileSize: output.data.length,
+
+    width: output.info.width,
+
+    height: output.info.height,
+
+    durationSeconds: 0,
+  };
+}
+
+module.exports = {
+  FileVerificationError,
+  verifyFile,
+};
+========================================
+D:\vrent_native\media-api\src\services\finalized-storage-service.cjs
+========================================
+const {
+  GetObjectCommand,
+  PutObjectCommand,
+  DeleteObjectCommand,
+} = require('@aws-sdk/client-s3');
+
+const {
+  storage,
+  bucket,
+} = require('../config/storage.cjs');
+
+const {
+  randomUUID,
+} = require('node:crypto');
+
+const {
+  FileVerificationError,
+} = require('./file-verification-service.cjs');
+
+// ==========================================
+// DOWNLOAD UPLOADED FILE
+// ==========================================
+
+async function downloadUploadedFile({
+  objectKey,
+  maximumBytes,
+}) {
+  const response = await storage.send(
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: objectKey,
+    })
+  );
+
+  if (!response.Body) {
+    throw new FileVerificationError(
+      'Uploaded file is unavailable.',
+      'FILE_NOT_FOUND'
+    );
+  }
+
+  const chunks = [];
+
+  let totalBytes = 0;
+
+  try {
+    for await (const chunk of response.Body) {
+      const bytes = Buffer.from(chunk);
+
+      totalBytes += bytes.length;
+
+      if (totalBytes > maximumBytes) {
+        throw new FileVerificationError(
+          'Downloaded file exceeds the size limit.',
+          'FILE_TOO_LARGE'
+        );
+      }
+
+      chunks.push(bytes);
+    }
+  } finally {
+    response.Body.destroy?.();
+  }
+
+  return {
+    buffer: Buffer.concat(
+      chunks,
+      totalBytes
+    ),
+
+    contentType:
+      response.ContentType || '',
+
+    versionId:
+      response.VersionId || null,
+
+    eTag:
+      response.ETag || '',
+  };
+}
+
+// ==========================================
+// CREATE FINALIZED OBJECT KEY
+// ==========================================
+
+function createFinalizedObjectKey({
+  ownerId,
+  propertyId,
+  mediaId,
+  extension,
+}) {
+  const version = randomUUID();
+
+  return (
+    `properties/${encodeURIComponent(ownerId)}/` +
+    `${propertyId}/finalized/` +
+    `${mediaId}/${version}.${extension}`
+  );
+}
+
+// ==========================================
+// STORE VERIFIED MEDIA
+// ==========================================
+
+async function storeFinalizedFile({
+  objectKey,
+  buffer,
+  contentType,
+}) {
+  const result = await storage.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+
+      Key: objectKey,
+
+      Body: buffer,
+
+      ContentType: contentType,
+
+      ContentLength: buffer.length,
+
+      CacheControl:
+        'private, max-age=300',
+    })
+  );
+
+  return {
+    objectKey,
+
+    fileSize: buffer.length,
+
+    versionId:
+      result.VersionId || null,
+
+    eTag:
+      result.ETag || '',
+  };
+}
+
+// ==========================================
+// DELETE EXACT FINALIZED VERSION
+// ==========================================
+
+async function deleteFinalizedFile({
+  objectKey,
+  versionId,
+}) {
+  if (!versionId) {
+    throw new Error(
+      'Storage version ID is required.'
+    );
+  }
+
+  return storage.send(
+    new DeleteObjectCommand({
+      Bucket: bucket,
+
+      Key: objectKey,
+
+      VersionId: versionId,
+    })
+  );
+}
+
+module.exports = {
+  downloadUploadedFile,
+  createFinalizedObjectKey,
+  storeFinalizedFile,
+  deleteFinalizedFile,
+};
+========================================
+D:\vrent_native\media-api\src\services\media-quota-service.cjs
+========================================
+const {
+  MEDIA_LIMITS,
+  MEDIA_CONFIG,
+} = require('../config/media.cjs');
+
+// ==========================================
+// MEDIA QUOTA ERROR
+// ==========================================
+
+class MediaQuotaError extends Error {
+  constructor(message, code = 'MEDIA_QUOTA_ERROR') {
+    super(message);
+
+    this.name = 'MediaQuotaError';
+
+    this.code = code;
+
+    this.statusCode = 409;
+  }
+}
+
+// ==========================================
+// EMPTY QUOTA
+// ==========================================
+
+function emptyQuota(propertyId, ownerId) {
+  return {
+    propertyId,
+    ownerId,
+
+    images: 0,
+    videos: 0,
+    panoramas: 0,
+
+    pendingUploads: 0,
+
+    totalBytes: 0,
+  };
+}
+
+// ==========================================
+// QUOTA FIELD
+// ==========================================
+
+function quotaField(mediaType) {
+  switch (mediaType) {
+    case 'image':
+      return 'images';
+
+    case 'video':
+      return 'videos';
+
+    case 'panorama':
+      return 'panoramas';
+
+    default:
+      throw new MediaQuotaError(
+        'Unsupported media type.',
+        'INVALID_MEDIA_TYPE'
+      );
+  }
+}
+
+// ==========================================
+// QUOTA VALIDATION
+// ==========================================
+
+function normalizeQuota(
+  data,
+  propertyId,
+  ownerId
+) {
+  if (!data) {
+    return emptyQuota(
+      propertyId,
+      ownerId
+    );
+  }
+
+  if (
+    data.propertyId !== propertyId ||
+    data.ownerId !== ownerId
+  ) {
+    throw new MediaQuotaError(
+      'Media quota ownership mismatch.',
+      'QUOTA_OWNERSHIP_MISMATCH'
+    );
+  }
+
+  const fields = [
+    'images',
+    'videos',
+    'panoramas',
+    'pendingUploads',
+    'totalBytes',
+  ];
+
+  for (const field of fields) {
+    if (
+      !Number.isSafeInteger(data[field]) ||
+      data[field] < 0
+    ) {
+      throw new MediaQuotaError(
+        `Invalid quota field: ${field}`,
+        'INVALID_QUOTA_STATE'
+      );
+    }
+  }
+
+  return {
+    propertyId,
+    ownerId,
+
+    images: data.images,
+
+    videos: data.videos,
+
+    panoramas: data.panoramas,
+
+    pendingUploads: data.pendingUploads,
+
+    totalBytes: data.totalBytes,
+  };
+}
+
+// ==========================================
+// RESERVE MEDIA QUOTA
+// ==========================================
+
+function reserveQuota(
+  quota,
+  mediaType,
+  fileSize
+) {
+  const field = quotaField(mediaType);
+
+  const limit = MEDIA_LIMITS[mediaType];
+
+  if (
+    !Number.isSafeInteger(fileSize) ||
+    fileSize <= 0 ||
+    fileSize > limit.maximumBytes
+  ) {
+    throw new MediaQuotaError(
+      'Invalid media file size.',
+      'INVALID_FILE_SIZE'
+    );
+  }
+
+  if (quota[field] >= limit.maximumItems) {
+    throw new MediaQuotaError(
+      `Maximum ${limit.maximumItems} ${mediaType} items allowed.`,
+      'MEDIA_ITEM_LIMIT'
+    );
+  }
+
+  if (
+    quota.pendingUploads >=
+    MEDIA_CONFIG.maximumPendingUploads
+  ) {
+    throw new MediaQuotaError(
+      'Too many pending uploads. Complete existing uploads first.',
+      'PENDING_UPLOAD_LIMIT'
+    );
+  }
+
+  if (
+    quota.totalBytes + fileSize >
+    MEDIA_CONFIG.maximumPropertyBytes
+  ) {
+    throw new MediaQuotaError(
+      'Property storage limit exceeded.',
+      'PROPERTY_STORAGE_LIMIT'
+    );
+  }
+
+  return {
+    ...quota,
+
+    [field]: quota[field] + 1,
+
+    pendingUploads:
+      quota.pendingUploads + 1,
+
+    totalBytes:
+      quota.totalBytes + fileSize,
+  };
+}
+
+// ==========================================
+// COMPLETE MEDIA QUOTA
+// ==========================================
+
+function completeQuota(quota) {
+  if (quota.pendingUploads <= 0) {
+    throw new MediaQuotaError(
+      'No pending upload reservation.',
+      'INVALID_QUOTA_STATE'
+    );
+  }
+
+  return {
+    ...quota,
+
+    pendingUploads:
+      quota.pendingUploads - 1,
+  };
+}
+
+// ==========================================
+// RELEASE MEDIA QUOTA
+// ==========================================
+
+function releaseQuota(
+  quota,
+  mediaType,
+  fileSize,
+  wasPending = true
+) {
+  const field = quotaField(mediaType);
+
+  if (
+    !Number.isSafeInteger(fileSize) ||
+    fileSize <= 0 ||
+    quota[field] <= 0 ||
+    quota.totalBytes < fileSize ||
+    (wasPending && quota.pendingUploads <= 0)
+  ) {
+    throw new MediaQuotaError(
+      'Invalid media quota release.',
+      'INVALID_QUOTA_STATE'
+    );
+  }
+
+  return {
+    ...quota,
+
+    [field]: quota[field] - 1,
+
+    pendingUploads: wasPending
+      ? quota.pendingUploads - 1
+      : quota.pendingUploads,
+
+    totalBytes:
+      quota.totalBytes - fileSize,
+  };
+}
+
+// ==========================================
+// QUOTA SUMMARY
+// ==========================================
+
+function quotaSummary(quota) {
+  return {
+    images: {
+      used: quota.images,
+
+      maximum:
+        MEDIA_LIMITS.image.maximumItems,
+
+      remaining: Math.max(
+        0,
+        MEDIA_LIMITS.image.maximumItems -
+          quota.images
+      ),
+    },
+
+    videos: {
+      used: quota.videos,
+
+      maximum:
+        MEDIA_LIMITS.video.maximumItems,
+
+      remaining: Math.max(
+        0,
+        MEDIA_LIMITS.video.maximumItems -
+          quota.videos
+      ),
+    },
+
+    panoramas: {
+      used: quota.panoramas,
+
+      maximum:
+        MEDIA_LIMITS.panorama.maximumItems,
+
+      remaining: Math.max(
+        0,
+        MEDIA_LIMITS.panorama.maximumItems -
+          quota.panoramas
+      ),
+    },
+
+    storage: {
+      usedBytes: quota.totalBytes,
+
+      maximumBytes:
+        MEDIA_CONFIG.maximumPropertyBytes,
+
+      remainingBytes: Math.max(
+        0,
+        MEDIA_CONFIG.maximumPropertyBytes -
+          quota.totalBytes
+      ),
+    },
+
+    pendingUploads:
+      quota.pendingUploads,
+  };
+}
+
+module.exports = {
+  MediaQuotaError,
+  emptyQuota,
+  quotaField,
+  normalizeQuota,
+  reserveQuota,
+  completeQuota,
+  releaseQuota,
+  quotaSummary,
+};
+========================================
+D:\vrent_native\media-api\src\services\session-recovery-service.cjs
+========================================
+const {
+  FieldValue,
+  Timestamp,
+} = require('firebase-admin/firestore');
+
+const {
+  db,
+} = require('../config/firebase.cjs');
+
+const {
+  MEDIA_CONFIG,
+} = require('../config/media.cjs');
+
+const {
+  normalizeQuota,
+  releaseQuota,
+} = require('./media-quota-service.cjs');
+
+const CLEANUP_GRACE_MS = 30 * 60 * 1000;
+
+// ==========================================
+// RECOVER EXPIRED SESSION
+// ==========================================
+
+async function recoverExpiredSession(sessionId) {
+  const sessionRef = db
+    .collection(MEDIA_CONFIG.sessionsCollection)
+    .doc(sessionId);
+
+  return db.runTransaction(async transaction => {
+    const snapshot =
+      await transaction.get(sessionRef);
+
+    if (!snapshot.exists) {
+      return false;
+    }
+
+    const session = snapshot.data();
+
+    const now = Date.now();
+
+    const pendingExpired =
+      session.status === 'pending' &&
+      session.expiresAt.toMillis() <= now;
+
+    const processingExpired =
+      session.status === 'processing' &&
+      session.processingExpiresAt &&
+      session.processingExpiresAt.toMillis() <= now;
+
+    if (!pendingExpired && !processingExpired) {
+      return false;
+    }
+
+    if (session.quotaReserved !== true) {
+      throw new Error(
+        'Expired session has invalid quota state.'
+      );
+    }
+
+    const propertyRef = db
+      .collection('rooms')
+      .doc(session.propertyId);
+
+    const mediaRef = propertyRef
+      .collection('media')
+      .doc(session.mediaId);
+
+    const quotaRef = db
+      .collection(MEDIA_CONFIG.quotasCollection)
+      .doc(session.propertyId);
+
+    const [
+      mediaSnapshot,
+      quotaSnapshot,
+    ] = await Promise.all([
+      transaction.get(mediaRef),
+      transaction.get(quotaRef),
+    ]);
+
+    if (!quotaSnapshot.exists) {
+      throw new Error(
+        'Media quota document is missing.'
+      );
+    }
+
+    if (!mediaSnapshot.exists) {
+      throw new Error(
+        'Media reservation is missing.'
+      );
+    }
+
+    const media = mediaSnapshot.data();
+
+    if (
+      media.ownerId !== session.ownerId ||
+      media.propertyId !== session.propertyId ||
+      media.objectKey !== session.objectKey ||
+      media.type !== session.mediaType ||
+      media.fileSize !== session.fileSize ||
+      !['pending', 'processing'].includes(
+        media.status
+      )
+    ) {
+      throw new Error(
+        'Media reservation mismatch.'
+      );
+    }
+
+    const quota = normalizeQuota(
+      quotaSnapshot.data(),
+      session.propertyId,
+      session.ownerId
+    );
+
+    const nextQuota = releaseQuota(
+      quota,
+      session.mediaType,
+      session.fileSize,
+      true
+    );
+
+    const reason = pendingExpired
+      ? 'Upload session expired.'
+      : 'Media processing timed out.';
+
+    transaction.update(quotaRef, {
+      ...nextQuota,
+
+      updatedAt:
+        FieldValue.serverTimestamp(),
+    });
+
+    transaction.update(mediaRef, {
+      status: 'failed',
+
+      errorMessage: reason,
+
+      expiresAt: null,
+
+      updatedAt:
+        FieldValue.serverTimestamp(),
+    });
+
+    transaction.update(sessionRef, {
+      status: 'expired',
+
+      quotaReserved: false,
+
+      releasedAt:
+        FieldValue.serverTimestamp(),
+
+      updatedAt:
+        FieldValue.serverTimestamp(),
+    });
+
+    const notBefore = Timestamp.fromMillis(
+      Math.max(
+        now,
+        session.expiresAt.toMillis(),
+        session.processingExpiresAt
+          ?.toMillis() || 0
+      ) + CLEANUP_GRACE_MS
+    );
+
+    const cleanupRef = db.collection(
+      MEDIA_CONFIG.cleanupCollection
+    );
+
+    // Remove temporary uploaded object.
+
+    transaction.set(
+      cleanupRef.doc(`upload-${sessionId}`),
+      {
+        sessionId,
+
+        ownerId: session.ownerId,
+
+        propertyId: session.propertyId,
+
+        objectKey: session.objectKey,
+
+        type: 'temporary_upload',
+
+        status: 'pending',
+
+        attempts: 0,
+
+        notBefore,
+
+        createdAt:
+          FieldValue.serverTimestamp(),
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      }
+    );
+
+    // Remove abandoned finalized object.
+
+    if (session.finalizedObjectKey) {
+      transaction.set(
+        cleanupRef.doc(`finalized-${sessionId}`),
+        {
+          sessionId,
+
+          ownerId: session.ownerId,
+
+          propertyId: session.propertyId,
+
+          objectKey:
+            session.finalizedObjectKey,
+
+          type: 'abandoned_finalized',
+
+          status: 'pending',
+
+          attempts: 0,
+
+          notBefore,
+
+          createdAt:
+            FieldValue.serverTimestamp(),
+
+          updatedAt:
+            FieldValue.serverTimestamp(),
+        }
+      );
+    }
+
+    return true;
+  });
+}
+
+// ==========================================
+// FIND EXPIRED SESSIONS
+// ==========================================
+
+async function recoverExpiredSessions() {
+  const sessions = db.collection(
+    MEDIA_CONFIG.sessionsCollection
+  );
+
+  const now = Timestamp.now();
+
+  const [
+    pending,
+    processing,
+  ] = await Promise.all([
+    sessions
+      .where('status', '==', 'pending')
+      .where('expiresAt', '<=', now)
+      .limit(50)
+      .get(),
+
+    sessions
+      .where('status', '==', 'processing')
+      .where('processingExpiresAt', '<=', now)
+      .limit(50)
+      .get(),
+  ]);
+
+  let recovered = 0;
+
+  const documents = [
+    ...pending.docs,
+    ...processing.docs,
+  ];
+
+  for (const document of documents) {
+    try {
+      const result =
+        await recoverExpiredSession(
+          document.id
+        );
+
+      if (result) {
+        recovered++;
+      }
+    } catch (error) {
+      console.error(
+        'Session recovery failed:',
+        document.id,
+        error.message
+      );
+    }
+  }
+
+  return recovered;
+}
+
+module.exports = {
+  recoverExpiredSession,
+  recoverExpiredSessions,
+};
+========================================
+D:\vrent_native\media-api\src\services\storage-cleanup-service.cjs
+========================================
+const {
+  ListObjectVersionsCommand,
+  DeleteObjectCommand,
+} = require('@aws-sdk/client-s3');
+
+const {
+  storage,
+  bucket,
+} = require('../config/storage.cjs');
+
+// ==========================================
+// DELETE ALL VERSIONS OF AN EXACT KEY
+// ==========================================
+
+async function deleteAllObjectVersions(
+  objectKey
+) {
+  if (
+    typeof objectKey !== 'string' ||
+    !objectKey.startsWith('properties/') ||
+    objectKey.endsWith('/')
+  ) {
+    throw new Error(
+      'Invalid cleanup object key.'
+    );
+  }
+
+  let deleted = 0;
+
+  // Bounded work per cleanup attempt.
+
+  for (let round = 0; round < 20; round++) {
+    const result = await storage.send(
+      new ListObjectVersionsCommand({
+        Bucket: bucket,
+
+        Prefix: objectKey,
+
+        MaxKeys: 100,
+      })
+    );
+
+    const versions = [
+      ...(result.Versions || []),
+      ...(result.DeleteMarkers || []),
+    ].filter(
+      item => item.Key === objectKey
+    );
+
+    if (versions.length === 0) {
+      if (result.IsTruncated) {
+        throw new Error(
+          'Incomplete object version listing.'
+        );
+      }
+
+      return deleted;
+    }
+
+    for (const version of versions) {
+      if (!version.VersionId) {
+        throw new Error(
+          'Missing storage version ID.'
+        );
+      }
+
+      await storage.send(
+        new DeleteObjectCommand({
+          Bucket: bucket,
+
+          Key: objectKey,
+
+          VersionId: version.VersionId,
+        })
+      );
+
+      deleted++;
+    }
+  }
+
+  throw new Error(
+    'Cleanup batch limit reached. Retry required.'
+  );
+}
+
+module.exports = {
+  deleteAllObjectVersions,
+};
+========================================
+D:\vrent_native\media-api\src\services\storage-service.cjs
+========================================
+const {
+  PutObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  DeleteObjectCommand,
+  ListObjectsV2Command,
+} = require('@aws-sdk/client-s3');
+
+const {
+  getSignedUrl,
+} = require('@aws-sdk/s3-request-presigner');
+
+const {
+  randomUUID,
+} = require('node:crypto');
+
+const {
+  storage,
+  bucket,
+} = require('../config/storage.cjs');
+
+const {
+  UPLOAD_POLICY,
+} = require('../config/upload-policy.cjs');
+
+// ==========================================
+// CREATE STORAGE OBJECT KEY
+// ==========================================
+
+function createObjectKey({
+  ownerId,
+  propertyId,
+  mediaType,
+  extension,
+}) {
+  const mediaId = randomUUID();
+
+  const safeOwnerId =
+    encodeURIComponent(ownerId);
+
+  const objectKey =
+    `properties/${safeOwnerId}/` +
+    `${propertyId}/${mediaType}/` +
+    `${mediaId}.${extension}`;
+
+  return {
+    mediaId,
+    objectKey,
+  };
+}
+
+// ==========================================
+// CREATE SIGNED UPLOAD URL
+// ==========================================
+
+async function createUploadUrl({
+  objectKey,
+  contentType,
+  fileSize,
+  expiresIn = UPLOAD_POLICY.urlSeconds,
+}) {
+  if (!UPLOAD_POLICY.enabled) {
+    throw new Error(
+      'Media upload issuance is disabled.'
+    );
+  }
+
+  if (
+    typeof objectKey !== 'string' ||
+    !objectKey.startsWith('properties/')
+  ) {
+    throw new Error(
+      'Invalid storage object key.'
+    );
+  }
+
+  if (
+    typeof contentType !== 'string' ||
+    !contentType
+  ) {
+    throw new Error(
+      'Invalid content type.'
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(fileSize) ||
+    fileSize <= 0
+  ) {
+    throw new Error(
+      'Invalid upload file size.'
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(expiresIn) ||
+    expiresIn <= 0 ||
+    expiresIn > UPLOAD_POLICY.urlSeconds
+  ) {
+    throw new Error(
+      'Invalid signed URL expiration.'
+    );
+  }
+
+  const command = new PutObjectCommand({
+    Bucket: bucket,
+
+    Key: objectKey,
+
+    ContentType: contentType,
+
+    ContentLength: fileSize,
+  });
+
+  const url = await getSignedUrl(
+    storage,
+    command,
+    {
+      expiresIn,
+
+      signableHeaders: new Set([
+        'content-type',
+        'content-length',
+      ]),
+    }
+  );
+
+  return {
+    url,
+
+    method: 'PUT',
+
+    headers: {
+      'Content-Type': contentType,
+    },
+
+    contentLength: fileSize,
+
+    expiresIn,
+  };
+}
+
+// ==========================================
+// CREATE SIGNED READ URL
+// ==========================================
+
+async function createReadUrl(objectKey) {
+  if (
+    typeof objectKey !== 'string' ||
+    !objectKey.startsWith('properties/')
+  ) {
+    throw new Error(
+      'Invalid storage object key.'
+    );
+  }
+
+  const command = new GetObjectCommand({
+    Bucket: bucket,
+
+    Key: objectKey,
+  });
+
+  return getSignedUrl(
+    storage,
+    command,
+    {
+      expiresIn:
+        UPLOAD_POLICY.readUrlSeconds,
+    }
+  );
+}
+
+// ==========================================
+// INSPECT STORED OBJECT
+// ==========================================
+
+async function inspectObject(objectKey) {
+  const command = new HeadObjectCommand({
+    Bucket: bucket,
+
+    Key: objectKey,
+  });
+
+  const result = await storage.send(command);
+
+  return {
+    contentType:
+      result.ContentType || '',
+
+    fileSize:
+      result.ContentLength ?? 0,
+
+    eTag:
+      result.ETag || '',
+
+    versionId:
+      result.VersionId || null,
+
+    lastModified:
+      result.LastModified || null,
+  };
+}
+
+// ==========================================
+// DELETE STORED OBJECT
+// ==========================================
+
+async function deleteObject(
+  objectKey,
+  versionId = null
+) {
+  const command = new DeleteObjectCommand({
+    Bucket: bucket,
+
+    Key: objectKey,
+
+    ...(versionId
+      ? { VersionId: versionId }
+      : {}),
+  });
+
+  return storage.send(command);
+}
+
+// ==========================================
+// VERIFY BACKBLAZE CONNECTION
+// ==========================================
+
+async function checkStorageConnection() {
+  console.log('');
+  console.log('Checking Backblaze B2...');
+
+  console.log(
+    'Bucket:',
+    bucket
+  );
+
+  console.log(
+    'Endpoint:',
+    process.env.B2_ENDPOINT
+  );
+
+  console.log(
+    'Region:',
+    process.env.B2_REGION
+  );
+
+  try {
+    await storage.send(
+      new ListObjectsV2Command({
+        Bucket: bucket,
+
+        MaxKeys: 1,
+      })
+    );
+
+    console.log(
+      '[OK] Bucket access verified.'
+    );
+
+    return true;
+  } catch (error) {
+    console.error('');
+    console.error(
+      '========== STORAGE ERROR =========='
+    );
+
+    console.error(
+      'Error name:',
+      error.name
+    );
+
+    console.error(
+      'Error code:',
+      error.Code || error.code || 'Unknown'
+    );
+
+    console.error(
+      'Message:',
+      error.message
+    );
+
+    console.error(
+      'HTTP status:',
+      error.$metadata?.httpStatusCode
+    );
+
+    console.error(
+      'Request ID:',
+      error.$metadata?.requestId
+    );
+
+    console.error(
+      'Attempts:',
+      error.$metadata?.attempts
+    );
+
+    console.error(
+      '==================================='
+    );
+
+    throw error;
+  }
+}
+
+module.exports = {
+  createObjectKey,
+  createUploadUrl,
+  createReadUrl,
+  inspectObject,
+  deleteObject,
+  checkStorageConnection,
+};
+========================================
+D:\vrent_native\media-api\src\services\upload-authorization-service.cjs
+========================================
+const {
+  FieldValue,
+} = require('firebase-admin/firestore');
+
+const {
+  db,
+} = require('../config/firebase.cjs');
+
+const {
+  MEDIA_CONFIG,
+} = require('../config/media.cjs');
+
+const {
+  UPLOAD_POLICY,
+} = require('../config/upload-policy.cjs');
+
+const {
+  UploadSessionError,
+} = require('./upload-session-service.cjs');
+
+const {
+  createUploadUrl,
+} = require('./storage-service.cjs');
+
+// ==========================================
+// VALIDATE SESSION ID
+// ==========================================
+
+function validSessionId(value) {
+  return (
+    typeof value === 'string' &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
+      .test(value)
+  );
+}
+
+// ==========================================
+// AUTHORIZE SIGNED UPLOAD
+// ==========================================
+
+async function authorizeSessionUpload({
+  ownerId,
+  sessionId,
+}) {
+  if (!UPLOAD_POLICY.enabled) {
+    throw new UploadSessionError(
+      'Media uploads are temporarily disabled.',
+      503,
+      'UPLOAD_DISABLED'
+    );
+  }
+
+  if (!validSessionId(sessionId)) {
+    throw new UploadSessionError(
+      'Invalid upload session ID.',
+      400,
+      'INVALID_SESSION_ID'
+    );
+  }
+
+  const sessionRef = db
+    .collection(
+      MEDIA_CONFIG.sessionsCollection
+    )
+    .doc(sessionId);
+
+  const ownerRef = db
+    .collection('users')
+    .doc(ownerId);
+
+  const reservation = await db.runTransaction(
+    async transaction => {
+      const [
+        sessionSnapshot,
+        ownerSnapshot,
+      ] = await Promise.all([
+        transaction.get(sessionRef),
+
+        transaction.get(ownerRef),
+      ]);
+
+      if (!ownerSnapshot.exists) {
+        throw new UploadSessionError(
+          'Owner profile not found.',
+          403
+        );
+      }
+
+      const owner = ownerSnapshot.data();
+
+      if (
+        owner.uid !== ownerId ||
+        owner.role !== 'owner' ||
+        owner.isVerified !== true ||
+        owner.isSuspended !== false
+      ) {
+        throw new UploadSessionError(
+          'Verified owner access required.',
+          403
+        );
+      }
+
+      if (!sessionSnapshot.exists) {
+        throw new UploadSessionError(
+          'Upload session not found.',
+          404
+        );
+      }
+
+      const session =
+        sessionSnapshot.data();
+
+      if (session.ownerId !== ownerId) {
+        throw new UploadSessionError(
+          'Upload session not found.',
+          404
+        );
+      }
+
+      if (
+        session.status !== 'pending' ||
+        session.quotaReserved !== true
+      ) {
+        throw new UploadSessionError(
+          'Upload session is not available.',
+          409,
+          'INVALID_SESSION_STATE'
+        );
+      }
+
+      if (session.uploadUrlIssued === true) {
+        throw new UploadSessionError(
+          'An upload URL has already been issued.',
+          409,
+          'UPLOAD_URL_ALREADY_ISSUED'
+        );
+      }
+
+      const remainingSeconds = Math.floor(
+        (
+          session.expiresAt.toMillis() -
+          Date.now()
+        ) / 1000
+      );
+
+      if (remainingSeconds < 60) {
+        throw new UploadSessionError(
+          'Upload session has expired or is near expiration.',
+          410,
+          'SESSION_EXPIRED'
+        );
+      }
+
+      const propertyRef = db
+        .collection(
+          MEDIA_CONFIG.propertiesCollection
+        )
+        .doc(session.propertyId);
+
+      const mediaRef = propertyRef
+        .collection(
+          MEDIA_CONFIG.mediaCollection
+        )
+        .doc(session.mediaId);
+
+      const [
+        propertySnapshot,
+        mediaSnapshot,
+      ] = await Promise.all([
+        transaction.get(propertyRef),
+
+        transaction.get(mediaRef),
+      ]);
+
+      if (!propertySnapshot.exists) {
+        throw new UploadSessionError(
+          'Property not found.',
+          404
+        );
+      }
+
+      const property =
+        propertySnapshot.data();
+
+      if (
+        property.ownerId !== ownerId ||
+        property.isRestricted === true
+      ) {
+        throw new UploadSessionError(
+          'Property access denied.',
+          403
+        );
+      }
+
+      if (!mediaSnapshot.exists) {
+        throw new UploadSessionError(
+          'Media reservation not found.',
+          409
+        );
+      }
+
+      const media = mediaSnapshot.data();
+
+      if (
+        media.ownerId !== ownerId ||
+        media.propertyId !== session.propertyId ||
+        media.status !== 'pending' ||
+        media.objectKey !== session.objectKey ||
+        media.type !== session.mediaType ||
+        media.contentType !== session.contentType ||
+        media.fileSize !== session.fileSize
+      ) {
+        throw new UploadSessionError(
+          'Media reservation mismatch.',
+          409
+        );
+      }
+
+      const expiresIn = Math.min(
+        UPLOAD_POLICY.urlSeconds,
+        remainingSeconds
+      );
+
+      // Atomically claim URL issuance.
+      // Concurrent requests cannot both claim
+      // the same session.
+
+      transaction.update(sessionRef, {
+        uploadUrlIssued: true,
+
+        uploadUrlIssuedAt:
+          FieldValue.serverTimestamp(),
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      });
+
+      return {
+        sessionId,
+
+        mediaId:
+          session.mediaId,
+
+        propertyId:
+          session.propertyId,
+
+        objectKey:
+          session.objectKey,
+
+        contentType:
+          session.contentType,
+
+        fileSize:
+          session.fileSize,
+
+        expiresIn,
+      };
+    }
+  );
+
+  // Signing happens outside the transaction.
+  // A signing failure leaves the session
+  // reserved for later cleanup.
+
+  const upload = await createUploadUrl({
+    objectKey:
+      reservation.objectKey,
+
+    contentType:
+      reservation.contentType,
+
+    fileSize:
+      reservation.fileSize,
+
+    expiresIn:
+      reservation.expiresIn,
+  });
+
+  return {
+    sessionId:
+      reservation.sessionId,
+
+    mediaId:
+      reservation.mediaId,
+
+    propertyId:
+      reservation.propertyId,
+
+    upload,
+  };
+}
+
+module.exports = {
+  validSessionId,
+  authorizeSessionUpload,
+};
+========================================
+D:\vrent_native\media-api\src\services\upload-completion-service.cjs
+========================================
+const {
+  randomUUID,
+} = require('node:crypto');
+
+const {
+  FieldValue,
+  Timestamp,
+} = require('firebase-admin/firestore');
+
+const {
+  db,
+} = require('../config/firebase.cjs');
+
+const {
+  MEDIA_CONFIG,
+  MEDIA_LIMITS,
+} = require('../config/media.cjs');
+
+const {
+  UploadSessionError,
+} = require('./upload-session-service.cjs');
+
+const {
+  validSessionId,
+} = require('./upload-authorization-service.cjs');
+
+const {
+  normalizeQuota,
+  completeQuota,
+} = require('./media-quota-service.cjs');
+
+const {
+  verifyFile,
+} = require('./file-verification-service.cjs');
+
+const {
+  downloadUploadedFile,
+  createFinalizedObjectKey,
+  storeFinalizedFile,
+} = require('./finalized-storage-service.cjs');
+
+// ==========================================
+// VALIDATE OWNER AND PROPERTY
+// ==========================================
+
+function assertAccess({
+  owner,
+  property,
+  ownerId,
+}) {
+  if (
+    !owner ||
+    owner.uid !== ownerId ||
+    owner.role !== 'owner' ||
+    owner.isVerified !== true ||
+    owner.isSuspended !== false
+  ) {
+    throw new UploadSessionError(
+      'Verified owner access required.',
+      403
+    );
+  }
+
+  if (
+    !property ||
+    property.ownerId !== ownerId ||
+    property.isRestricted === true
+  ) {
+    throw new UploadSessionError(
+      'Property access denied.',
+      403
+    );
+  }
+}
+
+// ==========================================
+// CLAIM UPLOAD COMPLETION
+// ==========================================
+
+async function claimCompletion({
+  ownerId,
+  sessionId,
+}) {
+  if (!validSessionId(sessionId)) {
+    throw new UploadSessionError(
+      'Invalid upload session ID.'
+    );
+  }
+
+  const sessionRef = db
+    .collection(
+      MEDIA_CONFIG.sessionsCollection
+    )
+    .doc(sessionId);
+
+  const processingId = randomUUID();
+
+  return db.runTransaction(
+    async transaction => {
+      const sessionSnapshot =
+        await transaction.get(sessionRef);
+
+      if (!sessionSnapshot.exists) {
+        throw new UploadSessionError(
+          'Upload session not found.',
+          404
+        );
+      }
+
+      const session =
+        sessionSnapshot.data();
+
+      if (session.ownerId !== ownerId) {
+        throw new UploadSessionError(
+          'Upload session not found.',
+          404
+        );
+      }
+
+      const propertyRef = db
+        .collection('rooms')
+        .doc(session.propertyId);
+
+      const ownerRef = db
+        .collection('users')
+        .doc(ownerId);
+
+      const mediaRef = propertyRef
+        .collection('media')
+        .doc(session.mediaId);
+
+      const [
+        ownerSnapshot,
+        propertySnapshot,
+        mediaSnapshot,
+      ] = await Promise.all([
+        transaction.get(ownerRef),
+
+        transaction.get(propertyRef),
+
+        transaction.get(mediaRef),
+      ]);
+
+      assertAccess({
+        owner: ownerSnapshot.data(),
+
+        property: propertySnapshot.data(),
+
+        ownerId,
+      });
+
+      if (!mediaSnapshot.exists) {
+        throw new UploadSessionError(
+          'Media reservation not found.',
+          409
+        );
+      }
+
+      const media = mediaSnapshot.data();
+
+      if (
+        session.status === 'completed' &&
+        media.status === 'ready'
+      ) {
+        return {
+          alreadyCompleted: true,
+
+          sessionId,
+
+          mediaId: session.mediaId,
+
+          propertyId: session.propertyId,
+        };
+      }
+
+      if (
+        session.status !== 'pending' ||
+        session.quotaReserved !== true ||
+        session.uploadUrlIssued !== true ||
+        media.status !== 'pending'
+      ) {
+        throw new UploadSessionError(
+          'Upload cannot be completed.',
+          409,
+          'INVALID_SESSION_STATE'
+        );
+      }
+
+      if (
+        session.expiresAt.toMillis() <=
+        Date.now()
+      ) {
+        throw new UploadSessionError(
+          'Upload session has expired.',
+          410,
+          'SESSION_EXPIRED'
+        );
+      }
+
+      if (
+        media.ownerId !== ownerId ||
+        media.propertyId !== session.propertyId ||
+        media.objectKey !== session.objectKey ||
+        media.type !== session.mediaType ||
+        media.contentType !== session.contentType ||
+        media.fileSize !== session.fileSize
+      ) {
+        throw new UploadSessionError(
+          'Media reservation mismatch.',
+          409
+        );
+      }
+
+      // Videos remain unavailable until
+      // complete video validation exists.
+
+      if (session.mediaType === 'video') {
+        throw new UploadSessionError(
+          'Video verification is not enabled.',
+          503,
+          'VIDEO_VERIFICATION_PENDING'
+        );
+      }
+
+      const finalizedObjectKey =
+        createFinalizedObjectKey({
+          ownerId,
+
+          propertyId: session.propertyId,
+
+          mediaId: session.mediaId,
+
+          extension: 'webp',
+        });
+
+      const processingExpiresAt =
+        Timestamp.fromMillis(
+          Date.now() + 5 * 60 * 1000
+        );
+
+      transaction.update(sessionRef, {
+        status: 'processing',
+
+        processingId,
+
+        finalizedObjectKey,
+
+        processingExpiresAt,
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      });
+
+      transaction.update(mediaRef, {
+        status: 'processing',
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      });
+
+      return {
+        ...session,
+
+        sessionId,
+
+        processingId,
+
+        finalizedObjectKey,
+
+        alreadyCompleted: false,
+      };
+    }
+  );
+}
+
+// ==========================================
+// COMMIT VERIFIED MEDIA
+// ==========================================
+
+async function commitCompletion({
+  claim,
+  verified,
+  stored,
+}) {
+  const sessionRef = db
+    .collection(
+      MEDIA_CONFIG.sessionsCollection
+    )
+    .doc(claim.sessionId);
+
+  const propertyRef = db
+    .collection('rooms')
+    .doc(claim.propertyId);
+
+  const mediaRef = propertyRef
+    .collection('media')
+    .doc(claim.mediaId);
+
+  const ownerRef = db
+    .collection('users')
+    .doc(claim.ownerId);
+
+  const quotaRef = db
+    .collection(
+      MEDIA_CONFIG.quotasCollection
+    )
+    .doc(claim.propertyId);
+
+  const cleanupRef = db
+    .collection(
+      MEDIA_CONFIG.cleanupCollection
+    )
+    .doc(`upload-${claim.sessionId}`);
+
+  return db.runTransaction(
+    async transaction => {
+      const [
+        sessionSnapshot,
+        propertySnapshot,
+        ownerSnapshot,
+        mediaSnapshot,
+        quotaSnapshot,
+      ] = await Promise.all([
+        transaction.get(sessionRef),
+
+        transaction.get(propertyRef),
+
+        transaction.get(ownerRef),
+
+        transaction.get(mediaRef),
+
+        transaction.get(quotaRef),
+      ]);
+
+      assertAccess({
+        owner: ownerSnapshot.data(),
+
+        property: propertySnapshot.data(),
+
+        ownerId: claim.ownerId,
+      });
+
+      const session =
+        sessionSnapshot.data();
+
+      const media =
+        mediaSnapshot.data();
+
+      if (
+        !session ||
+        !media ||
+        !quotaSnapshot.exists ||
+        session.status !== 'processing' ||
+        session.processingId !== claim.processingId ||
+        session.quotaReserved !== true ||
+        session.processingExpiresAt.toMillis() <= Date.now() ||
+        media.status !== 'processing' ||
+        media.ownerId !== claim.ownerId ||
+        session.finalizedObjectKey !== stored.objectKey
+      ) {
+        throw new UploadSessionError(
+          'Completion reservation is no longer valid.',
+          409
+        );
+      }
+
+      const quota = normalizeQuota(
+        quotaSnapshot.data(),
+
+        claim.propertyId,
+
+        claim.ownerId
+      );
+
+      const completedQuota =
+        completeQuota(quota);
+
+      // Preserve the original reserved byte
+      // count for quota accounting.
+
+      transaction.update(quotaRef, {
+        ...completedQuota,
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      });
+
+      transaction.update(mediaRef, {
+        status: 'ready',
+
+        objectKey: stored.objectKey,
+
+        storageVersionId:
+          stored.versionId,
+
+        contentType:
+          verified.contentType,
+
+        fileSize:
+          verified.fileSize,
+
+        reservedBytes:
+          claim.fileSize,
+
+        width: verified.width,
+
+        height: verified.height,
+
+        durationSeconds:
+          verified.durationSeconds,
+
+        errorMessage: '',
+
+        expiresAt: null,
+
+        uploadedAt:
+          FieldValue.serverTimestamp(),
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      });
+
+      transaction.update(sessionRef, {
+        status: 'completed',
+
+        quotaReserved: false,
+
+        finalizedVersionId:
+          stored.versionId,
+
+        completedAt:
+          FieldValue.serverTimestamp(),
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      });
+
+      // Do not remove the temporary object
+      // while its signed URL may still work.
+
+      transaction.set(cleanupRef, {
+        sessionId: claim.sessionId,
+
+        propertyId: claim.propertyId,
+
+        ownerId: claim.ownerId,
+
+        objectKey: claim.objectKey,
+
+        type: 'temporary_upload',
+
+        status: 'pending',
+
+        attempts: 0,
+
+        notBefore: Timestamp.fromMillis(
+          session.expiresAt.toMillis() +
+            15 * 60 * 1000
+        ),
+
+        createdAt:
+          FieldValue.serverTimestamp(),
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      });
+
+      return {
+        sessionId: claim.sessionId,
+
+        mediaId: claim.mediaId,
+
+        propertyId: claim.propertyId,
+
+        status: 'ready',
+
+        fileSize: verified.fileSize,
+
+        width: verified.width,
+
+        height: verified.height,
+
+        contentType:
+          verified.contentType,
+      };
+    }
+  );
+}
+
+// ==========================================
+// COMPLETE UPLOAD
+// ==========================================
+
+async function completeUpload({
+  ownerId,
+  sessionId,
+}) {
+  const claim = await claimCompletion({
+    ownerId,
+    sessionId,
+  });
+
+  if (claim.alreadyCompleted) {
+    return {
+      ...claim,
+
+      status: 'ready',
+    };
+  }
+
+  const uploaded =
+    await downloadUploadedFile({
+      objectKey: claim.objectKey,
+
+      maximumBytes:
+        MEDIA_LIMITS[claim.mediaType]
+          .maximumBytes,
+    });
+
+  const verified = await verifyFile({
+    buffer: uploaded.buffer,
+
+    mediaType: claim.mediaType,
+
+    contentType: claim.contentType,
+
+    expectedSize: claim.fileSize,
+  });
+
+  // Until actual-byte quota reconciliation
+  // is implemented, do not exceed the
+  // original reserved byte count.
+
+  if (verified.fileSize > claim.fileSize) {
+    throw new UploadSessionError(
+      'Processed file exceeds reserved storage.',
+      422,
+      'RESERVED_STORAGE_EXCEEDED'
+    );
+  }
+
+  const stored = await storeFinalizedFile({
+    objectKey:
+      claim.finalizedObjectKey,
+
+    buffer:
+      verified.buffer,
+
+    contentType:
+      verified.contentType,
+  });
+
+  return commitCompletion({
+    claim,
+
+    verified,
+
+    stored,
+  });
+}
+
+module.exports = {
+  completeUpload,
+};
+========================================
+D:\vrent_native\media-api\src\services\upload-session-service.cjs
+========================================
+const {
+  randomUUID,
+} = require('node:crypto');
+
+const {
+  Timestamp,
+  FieldValue,
+} = require('firebase-admin/firestore');
+
+const {
+  db,
+} = require('../config/firebase.cjs');
+
+const {
+  MEDIA_CONFIG,
+} = require('../config/media.cjs');
+
+const {
+  validateMedia,
+  validPropertyId,
+} = require('./media-validation.cjs');
+
+const {
+  createObjectKey,
+} = require('./storage-service.cjs');
+
+const {
+  normalizeQuota,
+  reserveQuota,
+  quotaSummary,
+} = require('./media-quota-service.cjs');
+
+// ==========================================
+// UPLOAD SESSION ERROR
+// ==========================================
+
+class UploadSessionError extends Error {
+  constructor(
+    message,
+    statusCode = 400,
+    code = 'UPLOAD_SESSION_ERROR'
+  ) {
+    super(message);
+
+    this.name = 'UploadSessionError';
+
+    this.statusCode = statusCode;
+
+    this.code = code;
+  }
+}
+
+// ==========================================
+// FILE NAME VALIDATION
+// ==========================================
+
+function sanitizeFileName(value) {
+  if (typeof value !== 'string') {
+    throw new UploadSessionError(
+      'File name is required.'
+    );
+  }
+
+  const name = value
+    .split(/[\\/]/)
+    .pop()
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .trim();
+
+  if (
+    !name ||
+    name === '.' ||
+    name === '..' ||
+    name.length >
+      MEDIA_CONFIG.maximumFileNameLength
+  ) {
+    throw new UploadSessionError(
+      'Invalid file name.'
+    );
+  }
+
+  return name;
+}
+
+// ==========================================
+// CAPTION VALIDATION
+// ==========================================
+
+function sanitizeCaption(value) {
+  if (value === undefined || value === null) {
+    return '';
+  }
+
+  if (typeof value !== 'string') {
+    throw new UploadSessionError(
+      'Invalid media caption.'
+    );
+  }
+
+  const caption = value.trim();
+
+  if (
+    caption.length >
+    MEDIA_CONFIG.maximumCaptionLength
+  ) {
+    throw new UploadSessionError(
+      'Media caption is too long.'
+    );
+  }
+
+  return caption;
+}
+
+// ==========================================
+// CREATE UPLOAD RESERVATION
+// ==========================================
+
+async function createUploadSession({
+  ownerId,
+  propertyId,
+  mediaType,
+  contentType,
+  fileSize,
+  fileName,
+  caption,
+}) {
+  if (
+    typeof ownerId !== 'string' ||
+    !ownerId
+  ) {
+    throw new UploadSessionError(
+      'Owner authentication required.',
+      401
+    );
+  }
+
+  if (!validPropertyId(propertyId)) {
+    throw new UploadSessionError(
+      'Invalid property ID.'
+    );
+  }
+
+  const safeFileName =
+    sanitizeFileName(fileName);
+
+  const safeCaption =
+    sanitizeCaption(caption);
+
+  let validation;
+
+  try {
+    validation = validateMedia({
+      mediaType,
+      contentType,
+      fileSize,
+    });
+  } catch (error) {
+    throw new UploadSessionError(
+      error.message,
+      400,
+      'INVALID_MEDIA'
+    );
+  }
+
+  const {
+    mediaId,
+    objectKey,
+  } = createObjectKey({
+    ownerId,
+    propertyId,
+    mediaType,
+    extension: validation.extension,
+  });
+
+  const sessionId = randomUUID();
+
+  const propertyRef = db
+    .collection(
+      MEDIA_CONFIG.propertiesCollection
+    )
+    .doc(propertyId);
+
+  const ownerRef = db
+    .collection('users')
+    .doc(ownerId);
+
+  const mediaRef = propertyRef
+    .collection(
+      MEDIA_CONFIG.mediaCollection
+    )
+    .doc(mediaId);
+
+  const sessionRef = db
+    .collection(
+      MEDIA_CONFIG.sessionsCollection
+    )
+    .doc(sessionId);
+
+  const quotaRef = db
+    .collection(
+      MEDIA_CONFIG.quotasCollection
+    )
+    .doc(propertyId);
+
+  return db.runTransaction(
+    async transaction => {
+      // All reads happen before writes.
+
+      const [
+        ownerSnapshot,
+        propertySnapshot,
+        quotaSnapshot,
+      ] = await Promise.all([
+        transaction.get(ownerRef),
+
+        transaction.get(propertyRef),
+
+        transaction.get(quotaRef),
+      ]);
+
+      // ==================================
+      // VERIFY OWNER ACCOUNT
+      // ==================================
+
+      if (!ownerSnapshot.exists) {
+        throw new UploadSessionError(
+          'Owner profile not found.',
+          403
+        );
+      }
+
+      const owner = ownerSnapshot.data();
+
+      if (
+        owner.uid !== ownerId ||
+        owner.role !== 'owner' ||
+        owner.isVerified !== true ||
+        owner.isSuspended !== false
+      ) {
+        throw new UploadSessionError(
+          'An active verified owner is required.',
+          403
+        );
+      }
+
+      // ==================================
+      // VERIFY PROPERTY OWNERSHIP
+      // ==================================
+
+      if (!propertySnapshot.exists) {
+        throw new UploadSessionError(
+          'Property not found.',
+          404
+        );
+      }
+
+      const property =
+        propertySnapshot.data();
+
+      if (property.ownerId !== ownerId) {
+        throw new UploadSessionError(
+          'You do not own this property.',
+          403
+        );
+      }
+
+      if (property.isRestricted === true) {
+        throw new UploadSessionError(
+          'This property is restricted.',
+          403
+        );
+      }
+
+      // ==================================
+      // RESERVE QUOTA
+      // ==================================
+
+      const currentQuota = normalizeQuota(
+        quotaSnapshot.exists
+          ? quotaSnapshot.data()
+          : null,
+
+        propertyId,
+
+        ownerId
+      );
+
+      const nextQuota = reserveQuota(
+        currentQuota,
+        mediaType,
+        fileSize
+      );
+
+      const expiresAt = Timestamp.fromMillis(
+        Date.now() +
+          MEDIA_CONFIG.uploadSessionSeconds *
+            1000
+      );
+
+      // ==================================
+      // CREATE MEDIA DOCUMENT
+      // ==================================
+
+      transaction.create(mediaRef, {
+        propertyId,
+
+        ownerId,
+
+        type: mediaType,
+
+        status: 'pending',
+
+        objectKey,
+
+        thumbnailObjectKey: '',
+
+        fileName: safeFileName,
+
+        contentType,
+
+        fileSize,
+
+        width: 0,
+
+        height: 0,
+
+        durationSeconds: 0,
+
+        caption: safeCaption,
+
+        errorMessage: '',
+
+        sortOrder: Date.now(),
+
+        isCover: false,
+
+        createdAt:
+          FieldValue.serverTimestamp(),
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+
+        uploadedAt: null,
+
+        expiresAt,
+      });
+
+      // ==================================
+      // CREATE PRIVATE SESSION
+      // ==================================
+
+      transaction.create(sessionRef, {
+        sessionId,
+
+        mediaId,
+
+        propertyId,
+
+        ownerId,
+
+        mediaType,
+
+        objectKey,
+
+        contentType,
+
+        fileSize,
+
+        status: 'pending',
+
+        quotaReserved: true,
+
+        uploadUrlIssued: false,
+
+        createdAt:
+          FieldValue.serverTimestamp(),
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+
+        expiresAt,
+
+        completedAt: null,
+
+        releasedAt: null,
+      });
+
+      // ==================================
+      // SAVE UPDATED QUOTA
+      // ==================================
+
+      transaction.set(quotaRef, {
+        ...nextQuota,
+
+        updatedAt:
+          FieldValue.serverTimestamp(),
+      });
+
+      return {
+        sessionId,
+
+        mediaId,
+
+        propertyId,
+
+        mediaType,
+
+        objectKey,
+
+        contentType,
+
+        fileSize,
+
+        expiresAt:
+          expiresAt.toDate().toISOString(),
+
+        quota:
+          quotaSummary(nextQuota),
+      };
+    }
+  );
+}
+
+// ==========================================
+// GET OWNER QUOTA
+// ==========================================
+
+async function getPropertyQuota({
+  ownerId,
+  propertyId,
+}) {
+  if (!validPropertyId(propertyId)) {
+    throw new UploadSessionError(
+      'Invalid property ID.'
+    );
+  }
+
+  return db.runTransaction(
+    async transaction => {
+      const propertyRef = db
+        .collection(
+          MEDIA_CONFIG.propertiesCollection
+        )
+        .doc(propertyId);
+
+      const quotaRef = db
+        .collection(
+          MEDIA_CONFIG.quotasCollection
+        )
+        .doc(propertyId);
+
+      const ownerRef = db
+        .collection('users')
+        .doc(ownerId);
+
+      const [
+        propertySnapshot,
+        quotaSnapshot,
+        ownerSnapshot,
+      ] = await Promise.all([
+        transaction.get(propertyRef),
+
+        transaction.get(quotaRef),
+
+        transaction.get(ownerRef),
+      ]);
+
+      if (!ownerSnapshot.exists) {
+        throw new UploadSessionError(
+          'Owner profile not found.',
+          403
+        );
+      }
+
+      const owner = ownerSnapshot.data();
+
+      if (
+        owner.uid !== ownerId ||
+        owner.role !== 'owner' ||
+        owner.isSuspended !== false
+      ) {
+        throw new UploadSessionError(
+          'Owner access required.',
+          403
+        );
+      }
+
+      if (!propertySnapshot.exists) {
+        throw new UploadSessionError(
+          'Property not found.',
+          404
+        );
+      }
+
+      if (
+        propertySnapshot.data().ownerId !==
+        ownerId
+      ) {
+        throw new UploadSessionError(
+          'You do not own this property.',
+          403
+        );
+      }
+
+      const quota = normalizeQuota(
+        quotaSnapshot.exists
+          ? quotaSnapshot.data()
+          : null,
+
+        propertyId,
+
+        ownerId
+      );
+
+      return quotaSummary(quota);
+    }
+  );
+}
+
+module.exports = {
+  UploadSessionError,
+  sanitizeFileName,
+  sanitizeCaption,
+  createUploadSession,
+  getPropertyQuota,
+};
+========================================
+D:\vrent_native\media-api\src\services\video-verification-service.cjs
+========================================
+
+const fs = require('node:fs/promises');
+
+const os = require('node:os');
+const path = require('node:path');
+
+const {
+  createHash,
+} = require('node:crypto');
+
+const {
+  VIDEO_POLICY,
+} = require('../config/video-policy.cjs');
+
+const {
+  VideoProcessingError,
+  probeVideo,
+  transcodeVideo,
+} = require('./ffmpeg-service.cjs');
+
+function validateVideoBuffer(buffer) {
+  if (!Buffer.isBuffer(buffer)) {
+    throw new VideoProcessingError(
+      'Invalid video data.',
+      'INVALID_VIDEO_BUFFER'
+    );
+  }
+
+  if (buffer.length < 16) {
+    throw new VideoProcessingError(
+      'The video file is invalid or empty.',
+      'INVALID_VIDEO_FILE'
+    );
+  }
+
+  if (
+    buffer.length >
+    VIDEO_POLICY.maximumFileBytes
+  ) {
+    throw new VideoProcessingError(
+      'Video exceeds the maximum file size.',
+      'VIDEO_FILE_TOO_LARGE',
+      413
+    );
+  }
+
+  const signature = buffer
+    .subarray(4, 8)
+    .toString('ascii');
+
+  if (signature !== 'ftyp') {
+    throw new VideoProcessingError(
+      'Only supported MP4 files are accepted.',
+      'INVALID_VIDEO_SIGNATURE'
+    );
+  }
+}
+
+function parseFrameRate(value) {
+  if (typeof value !== 'string') {
+    return 0;
+  }
+
+  const parts = value.split('/');
+
+  if (parts.length !== 2) {
+    return 0;
+  }
+
+  const numerator = Number(parts[0]);
+  const denominator = Number(parts[1]);
+
+  if (
+    !Number.isFinite(numerator) ||
+    !Number.isFinite(denominator) ||
+    numerator <= 0 ||
+    denominator <= 0
+  ) {
+    return 0;
+  }
+
+  return numerator / denominator;
+}
+
+function validateVideoMetadata(metadata) {
+  if (
+    !metadata ||
+    !Array.isArray(metadata.streams) ||
+    !metadata.format
+  ) {
+    throw new VideoProcessingError(
+      'Video metadata is missing.',
+      'INVALID_VIDEO_METADATA'
+    );
+  }
+
+  const formats = String(
+    metadata.format.format_name || ''
+  ).split(',');
+
+  if (!formats.includes('mp4')) {
+    throw new VideoProcessingError(
+      'Unsupported video container.',
+      'INVALID_VIDEO_FORMAT'
+    );
+  }
+
+  const videoStreams = metadata.streams.filter(
+    (stream) =>
+      stream.codec_type === 'video' &&
+      stream.disposition?.attached_pic !== 1
+  );
+
+  if (videoStreams.length !== 1) {
+    throw new VideoProcessingError(
+      'Exactly one video stream is required.',
+      'INVALID_VIDEO_STREAM'
+    );
+  }
+
+  const video = videoStreams[0];
+
+  const supportedCodecs = [
+    'h264',
+    'hevc',
+    'mpeg4',
+  ];
+
+  if (!supportedCodecs.includes(video.codec_name)) {
+    throw new VideoProcessingError(
+      'Unsupported video codec.',
+      'INVALID_VIDEO_CODEC'
+    );
+  }
+
+  const duration = Number(
+    metadata.format.duration
+  );
+
+  const width = Number(video.width);
+  const height = Number(video.height);
+
+  if (
+    !Number.isFinite(duration) ||
+    duration < VIDEO_POLICY.minimumDurationSeconds ||
+    duration > VIDEO_POLICY.maximumDurationSeconds
+  ) {
+    throw new VideoProcessingError(
+      'Video duration must be between ' +
+      'one second and five minutes.',
+      'INVALID_VIDEO_DURATION'
+    );
+  }
+
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+
+    width < VIDEO_POLICY.minimumWidth ||
+    height < VIDEO_POLICY.minimumHeight ||
+
+    width > VIDEO_POLICY.maximumDimension ||
+    height > VIDEO_POLICY.maximumDimension
+  ) {
+    throw new VideoProcessingError(
+      'Unsupported video resolution.',
+      'INVALID_VIDEO_DIMENSIONS'
+    );
+  }
+
+  const frameRate = parseFrameRate(
+    video.avg_frame_rate
+  );
+
+  if (
+    frameRate <= 0 ||
+    frameRate > VIDEO_POLICY.maximumFrameRate
+  ) {
+    throw new VideoProcessingError(
+      'Unsupported video frame rate.',
+      'INVALID_VIDEO_FRAME_RATE'
+    );
+  }
+
+  return {
+    durationSeconds: Math.ceil(duration),
+
+    width,
+    height,
+    frameRate,
+
+    codec: video.codec_name,
+
+    hasAudio: metadata.streams.some(
+      (stream) =>
+        stream.codec_type === 'audio'
+    ),
+  };
+}
+
+let processing = false;
+
+async function verifyAndProcessVideo({
+  buffer,
+  expectedChecksum,
+}) {
+  if (!VIDEO_POLICY.enabled) {
+    throw new VideoProcessingError(
+      'Video processing is currently disabled.',
+      'VIDEO_DISABLED',
+      503
+    );
+  }
+
+  validateVideoBuffer(buffer);
+
+  if (
+    typeof expectedChecksum !== 'string' ||
+    !/^[a-f0-9]{64}$/i.test(expectedChecksum)
+  ) {
+    throw new VideoProcessingError(
+      'Invalid video checksum.',
+      'INVALID_VIDEO_CHECKSUM'
+    );
+  }
+
+  const actualChecksum = createHash('sha256')
+    .update(buffer)
+    .digest('hex');
+
+  if (
+    actualChecksum !==
+    expectedChecksum.toLowerCase()
+  ) {
+    throw new VideoProcessingError(
+      'Video integrity verification failed.',
+      'VIDEO_CHECKSUM_MISMATCH'
+    );
+  }
+
+  if (processing) {
+    throw new VideoProcessingError(
+      'Video processing is temporarily busy.',
+      'VIDEO_PROCESSING_BUSY',
+      503
+    );
+  }
+
+  processing = true;
+
+  let directory;
+
+  try {
+    directory = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'vrent-video-')
+    );
+
+    const inputPath = path.join(
+      directory,
+      'input.mp4'
+    );
+
+    const outputPath = path.join(
+      directory,
+      'output.mp4'
+    );
+
+    await fs.writeFile(
+      inputPath,
+      buffer,
+      {
+        flag: 'wx',
+        mode: 0o600,
+      }
+    );
+
+    const sourceMetadata = await probeVideo(
+      inputPath
+    );
+
+    validateVideoMetadata(sourceMetadata);
+
+    await transcodeVideo({
+      inputPath,
+      outputPath,
+    });
+
+    const outputStats = await fs.stat(
+      outputPath
+    );
+
+    if (
+      outputStats.size <= 0 ||
+      outputStats.size >
+        VIDEO_POLICY.maximumFileBytes
+    ) {
+      throw new VideoProcessingError(
+        'Processed video exceeds storage limits.',
+        'PROCESSED_VIDEO_TOO_LARGE'
+      );
+    }
+
+    const outputMetadata = await probeVideo(
+      outputPath
+    );
+
+    const verifiedMetadata =
+      validateVideoMetadata(outputMetadata);
+
+    if (
+      verifiedMetadata.codec !== 'h264' ||
+      verifiedMetadata.width > 1920 ||
+      verifiedMetadata.height > 1080
+    ) {
+      throw new VideoProcessingError(
+        'Processed video does not meet requirements.',
+        'INVALID_PROCESSED_VIDEO'
+      );
+    }
+
+    const processedBuffer = await fs.readFile(
+      outputPath
+    );
+
+    validateVideoBuffer(processedBuffer);
+
+    return {
+      buffer: processedBuffer,
+
+      contentType: 'video/mp4',
+      extension: 'mp4',
+
+      fileSize: processedBuffer.length,
+
+      width: verifiedMetadata.width,
+      height: verifiedMetadata.height,
+
+      durationSeconds:
+        verifiedMetadata.durationSeconds,
+
+      frameRate:
+        verifiedMetadata.frameRate,
+
+      codec: verifiedMetadata.codec,
+
+      checksum: createHash('sha256')
+        .update(processedBuffer)
+        .digest('hex'),
+    };
+  } finally {
+    try {
+      if (directory) {
+        await fs.rm(directory, {
+          recursive: true,
+          force: true,
+        });
+      }
+    } finally {
+      processing = false;
+    }
+  }
+}
+
+module.exports = {
+  validateVideoBuffer,
+  parseFrameRate,
+  validateVideoMetadata,
+  verifyAndProcessVideo,
+};

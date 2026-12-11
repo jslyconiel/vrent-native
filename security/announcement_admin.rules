@@ -1,0 +1,101 @@
+function announcementIsAdmin() {
+  return announcementActiveUser()
+    && get(announcementUserPath()).data.role in [
+      'admin',
+      'superAdmin'
+    ];
+}
+
+function announcementIsSuperAdmin() {
+  return announcementActiveUser()
+    && get(announcementUserPath()).data.role == 'superAdmin';
+}
+
+function announcementValidAdminAudience(data) {
+  return data.audience in [
+    'allRenters',
+    'allOwners',
+    'allUsers'
+  ]
+    && data.propertyId == ''
+    && data.propertyTitle == '';
+}
+
+function announcementAdminIdentity(data) {
+  return announcementIsAdmin()
+    && data.authorId == request.auth.uid
+    && data.authorRole ==
+      get(announcementUserPath()).data.role
+    && data.authorName ==
+      get(announcementUserPath()).data.fullName;
+}
+
+function announcementValidAdminCreate() {
+  let data = request.resource.data;
+
+  return announcementValidFields(data)
+    && announcementAdminIdentity(data)
+    && announcementValidAdminAudience(data)
+    && announcementValidText(data)
+    && announcementValidPriority(data)
+    && announcementValidExpiration(data)
+    && data.status == 'draft'
+    && data.createdAt == request.time
+    && data.updatedAt == request.time
+    && data.publishedAt == null;
+}
+
+function announcementAdminCanManage() {
+  return announcementIsAdmin()
+    && resource.data.authorId == request.auth.uid
+    && resource.data.authorRole ==
+      get(announcementUserPath()).data.role;
+}
+
+function announcementValidAdminDraftUpdate() {
+  let data = request.resource.data;
+
+  return announcementAdminCanManage()
+    && resource.data.status == 'draft'
+    && data.status == 'draft'
+    && announcementValidFields(data)
+    && announcementValidAdminAudience(data)
+    && announcementValidText(data)
+    && announcementValidPriority(data)
+    && announcementValidExpiration(data)
+    && data.updatedAt == request.time
+    && data.diff(resource.data).affectedKeys().hasOnly([
+      'title',
+      'body',
+      'audience',
+      'priority',
+      'expiresAt',
+      'updatedAt'
+    ]);
+}
+
+function announcementValidAdminArchive() {
+  let data = request.resource.data;
+
+  return announcementAdminCanManage()
+    && resource.data.status in ['draft', 'published']
+    && data.status == 'archived'
+    && data.updatedAt == request.time
+    && data.diff(resource.data).affectedKeys().hasOnly([
+      'status',
+      'updatedAt'
+    ]);
+}
+
+function announcementValidSuperAdminArchive() {
+  let data = request.resource.data;
+
+  return announcementIsSuperAdmin()
+    && resource.data.status in ['draft', 'published']
+    && data.status == 'archived'
+    && data.updatedAt == request.time
+    && data.diff(resource.data).affectedKeys().hasOnly([
+      'status',
+      'updatedAt'
+    ]);
+}

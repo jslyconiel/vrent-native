@@ -1,0 +1,7 @@
+{
+  "APP_ENV": "production",
+  "USE_FIREBASE_EMULATORS": "false",
+  "MEDIA_API_URL": "https://replace-with-production-api.example",
+  "ENABLE_VRENT_MESSAGING": "false",
+  "ENABLE_VRENT_PAYMENTS": "false"
+}

@@ -1,0 +1,152 @@
+function announcementUserPath() {
+  return /databases/$(database)/documents/users/$(request.auth.uid);
+}
+
+function announcementActiveUser() {
+  return request.auth != null
+    && exists(announcementUserPath())
+    && get(announcementUserPath()).data.isSuspended == false;
+}
+
+function announcementVerifiedOwner() {
+  return announcementActiveUser()
+    && get(announcementUserPath()).data.role == 'owner'
+    && get(announcementUserPath()).data.isVerified == true;
+}
+
+function announcementPropertyPath(propertyId) {
+  return /databases/$(database)/documents/rooms/$(propertyId);
+}
+
+function announcementValidPropertyId(propertyId) {
+  return propertyId is string
+    && propertyId.matches('^[A-Za-z0-9_-]{1,128}$');
+}
+
+function announcementOwnsProperty(propertyId) {
+  return announcementVerifiedOwner()
+    && announcementValidPropertyId(propertyId)
+    && exists(announcementPropertyPath(propertyId))
+    && get(announcementPropertyPath(propertyId)).data.ownerId
+      == request.auth.uid
+    && get(announcementPropertyPath(propertyId)).data.city
+      == 'Oroquieta City'
+    && get(announcementPropertyPath(propertyId)).data.get(
+      'isRestricted', true
+    ) == false;
+}
+
+function announcementValidText(data) {
+  return data.title is string
+    && data.title.size() >= 1
+    && data.title.size() <= 150
+    && data.title.matches('[\\s\\S]*\\S[\\s\\S]*')
+    && data.body is string
+    && data.body.size() >= 1
+    && data.body.size() <= 5000
+    && data.body.matches('[\\s\\S]*\\S[\\s\\S]*');
+}
+
+function announcementValidPriority(data) {
+  return data.priority in [
+    'normal',
+    'important',
+    'urgent'
+  ];
+}
+
+function announcementValidFields(data) {
+  let fields = [
+    'authorId',
+    'authorName',
+    'authorRole',
+    'propertyId',
+    'propertyTitle',
+    'title',
+    'body',
+    'audience',
+    'priority',
+    'status',
+    'createdAt',
+    'updatedAt',
+    'publishedAt',
+    'expiresAt'
+  ];
+
+  return data.keys().hasAll(fields)
+    && data.keys().hasOnly(fields);
+}
+
+function announcementValidExpiration(data) {
+  return data.expiresAt == null
+    || (
+      data.expiresAt is timestamp
+      && data.expiresAt > request.time
+    );
+}
+
+function announcementOwnerIdentity(data) {
+  return announcementVerifiedOwner()
+    && data.authorId == request.auth.uid
+    && data.authorRole == 'owner'
+    && data.authorName ==
+      get(announcementUserPath()).data.fullName;
+}
+
+function announcementValidOwnerCreate() {
+  let data = request.resource.data;
+
+  return announcementValidFields(data)
+    && announcementOwnerIdentity(data)
+    && announcementOwnsProperty(data.propertyId)
+    && data.propertyTitle ==
+      get(announcementPropertyPath(data.propertyId)).data.title
+    && data.audience == 'propertyTenants'
+    && announcementValidText(data)
+    && announcementValidPriority(data)
+    && announcementValidExpiration(data)
+    && data.status == 'draft'
+    && data.createdAt == request.time
+    && data.updatedAt == request.time
+    && data.publishedAt == null;
+}
+
+function announcementOwnerCanManage() {
+  return announcementVerifiedOwner()
+    && resource.data.authorId == request.auth.uid
+    && resource.data.authorRole == 'owner';
+}
+
+function announcementValidOwnerDraftUpdate() {
+  let data = request.resource.data;
+
+  return announcementOwnerCanManage()
+    && announcementOwnsProperty(resource.data.propertyId)
+    && resource.data.status == 'draft'
+    && data.status == 'draft'
+    && announcementValidFields(data)
+    && announcementValidText(data)
+    && announcementValidPriority(data)
+    && announcementValidExpiration(data)
+    && data.updatedAt == request.time
+    && data.diff(resource.data).affectedKeys().hasOnly([
+      'title',
+      'body',
+      'priority',
+      'expiresAt',
+      'updatedAt'
+    ]);
+}
+
+function announcementValidOwnerArchive() {
+  let data = request.resource.data;
+
+  return announcementOwnerCanManage()
+    && resource.data.status in ['draft', 'published']
+    && data.status == 'archived'
+    && data.updatedAt == request.time
+    && data.diff(resource.data).affectedKeys().hasOnly([
+      'status',
+      'updatedAt'
+    ]);
+}

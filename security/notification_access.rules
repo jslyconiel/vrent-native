@@ -1,0 +1,48 @@
+function notificationSignedIn() {
+  return request.auth != null;
+}
+
+function notificationUserPath() {
+  return /databases/$(database)/documents/users/$(request.auth.uid);
+}
+
+function notificationActiveUser() {
+  return notificationSignedIn()
+    && exists(notificationUserPath())
+    && get(notificationUserPath()).data.isSuspended == false;
+}
+
+function notificationIsRecipient(data) {
+  return notificationSignedIn()
+    && data.recipientId == request.auth.uid;
+}
+
+function notificationCanRead(data) {
+  return notificationActiveUser()
+    && notificationIsRecipient(data);
+}
+
+function notificationValidReadUpdate() {
+  return notificationCanRead(resource.data)
+    && resource.data.readAt == null
+    && request.resource.data.readAt == request.time
+    && request.resource.data
+      .diff(resource.data)
+      .affectedKeys()
+      .hasOnly(['readAt']);
+}
+
+match /notifications/{notificationId} {
+
+  allow get, list:
+    if notificationCanRead(resource.data);
+
+  allow create:
+    if false;
+
+  allow update:
+    if notificationValidReadUpdate();
+
+  allow delete:
+    if false;
+}

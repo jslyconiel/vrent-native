@@ -1,0 +1,1218 @@
+
+========== lib\features\owner\owner_properties_screen.dart ==========
+import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/security/rbac.dart';
+import '../../models/app_user.dart';
+import '../../models/room.dart';
+import '../../repositories/owner_repository.dart';
+import 'property_form_screen.dart';
+
+class OwnerPropertiesScreen extends StatefulWidget {
+  final AppUser user;
+  final bool showOverview;
+
+  const OwnerPropertiesScreen({
+    super.key,
+    required this.user,
+    this.showOverview = false,
+  });
+
+  @override
+  State<OwnerPropertiesScreen> createState() => _OwnerPropertiesScreenState();
+}
+
+class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
+  final _repository = OwnerRepository();
+
+  late final Stream<List<Room>> _stream;
+
+  final Set<String> _busy = {};
+
+  bool get _canManage =>
+      RBAC.hasPermission(widget.user, Permission.manageProperties);
+
+  @override
+  void initState() {
+    super.initState();
+    _stream = _repository.watchProperties();
+  }
+
+  void _message(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openForm([Room? room]) async {
+    if (!_canManage) {
+      _message('Owner verification required.');
+      return;
+    }
+
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PropertyFormScreen(user: widget.user, room: room),
+      ),
+    );
+
+    if (saved == true) {
+      _message('Property saved successfully.');
+    }
+  }
+
+  Future<void> _perform(
+    Room room,
+    Future<void> Function() action,
+    String message,
+  ) async {
+    if (!_canManage || _busy.contains(room.id)) {
+      return;
+    }
+
+    setState(() => _busy.add(room.id));
+
+    try {
+      await action();
+      _message(message);
+    } catch (error) {
+      _message('Operation failed: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _busy.remove(room.id));
+      }
+    }
+  }
+
+  Future<void> _publish(Room room) async {
+    await _perform(
+      room,
+      () => _repository.setPublished(room.id, !room.isPublished),
+      room.isPublished ? 'Property unpublished.' : 'Property published.',
+    );
+  }
+
+  Future<void> _delete(Room room) async {
+    if (!_canManage) return;
+
+    if (room.isPublished) {
+      _message('Unpublish this property first.');
+      return;
+    }
+
+    if (room.slotsAvailable != room.totalSlots) {
+      _message('Cannot delete a property with occupied slots.');
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Property?'),
+        content: Text(
+          'Permanently delete "${room.title}"? '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context, false);
+            },
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context, true);
+            },
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmed != true) return;
+
+    await _perform(
+      room,
+      () => _repository.deleteProperty(room.id),
+      'Property deleted.',
+    );
+  }
+
+  Widget _stat(String title, String value, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.gold),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(title, style: const TextStyle(color: AppColors.sage)),
+        ],
+      ),
+    );
+  }
+
+  Widget _statistics(List<Room> rooms) {
+    final total = rooms.fold<int>(0, (sum, room) => sum + room.totalSlots);
+
+    final available = rooms.fold<int>(
+      0,
+      (sum, room) => sum + room.slotsAvailable,
+    );
+
+    final occupied = total - available;
+
+    final occupancy = total == 0 ? 0.0 : occupied / total * 100;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 850 ? 4 : 2;
+
+        final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            SizedBox(
+              width: width,
+              child: _stat('Properties', '${rooms.length}', Icons.apartment),
+            ),
+            SizedBox(
+              width: width,
+              child: _stat(
+                'Available Slots',
+                '$available',
+                Icons.meeting_room_outlined,
+              ),
+            ),
+            SizedBox(
+              width: width,
+              child: _stat(
+                'Occupied Slots',
+                '$occupied',
+                Icons.groups_outlined,
+              ),
+            ),
+            SizedBox(
+              width: width,
+              child: _stat(
+                'Occupancy Rate',
+                '${occupancy.toStringAsFixed(0)}%',
+                Icons.pie_chart_outline,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _propertyCard(Room room) {
+    final price = NumberFormat.currency(
+      locale: 'en_PH',
+      symbol: '₱',
+      decimalDigits: 0,
+    ).format(room.price);
+
+    final enabled = _canManage && !_busy.contains(room.id);
+
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 80,
+                    height: 80,
+                    child: room.imageUrl.isEmpty
+                        ? _imagePlaceholder()
+                        : Image.network(
+                            room.imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => _imagePlaceholder(),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        room.title,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        room.location,
+                        style: const TextStyle(color: AppColors.sage),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$price / month',
+                        style: const TextStyle(
+                          color: AppColors.gold,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Chip(
+                  avatar: Icon(
+                    room.isPublished ? Icons.check_circle : Icons.edit_note,
+                    size: 18,
+                    color: room.isPublished
+                        ? AppColors.success
+                        : AppColors.gold,
+                  ),
+                  label: Text(room.isPublished ? 'Published' : 'Draft'),
+                ),
+                Chip(label: Text(room.type)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${room.slotsAvailable} of '
+              '${room.totalSlots} slots available',
+            ),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: room.totalSlots == 0
+                  ? 0
+                  : (room.slotsAvailable / room.totalSlots)
+                        .clamp(0.0, 1.0)
+                        .toDouble(),
+              color: AppColors.gold,
+              backgroundColor: AppColors.background,
+            ),
+            const SizedBox(height: 16),
+            const Divider(),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: enabled ? () => _openForm(room) : null,
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: enabled ? () => _publish(room) : null,
+                  icon: Icon(
+                    room.isPublished
+                        ? Icons.visibility_off_outlined
+                        : Icons.publish,
+                  ),
+                  label: Text(room.isPublished ? 'Unpublish' : 'Publish'),
+                ),
+                TextButton.icon(
+                  onPressed: enabled ? () => _delete(room) : null,
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: Colors.redAccent,
+                  ),
+                  label: const Text(
+                    'Delete',
+                    style: TextStyle(color: Colors.redAccent),
+                  ),
+                ),
+              ],
+            ),
+            if (_busy.contains(room.id)) const LinearProgressIndicator(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _imagePlaceholder() {
+    return Container(
+      color: AppColors.green,
+      child: const Icon(Icons.apartment, size: 42, color: AppColors.gold),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Room>>(
+      stream: _stream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Unable to load properties.\n'
+                '${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final rooms = snapshot.data!;
+
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            if (widget.showOverview) ...[
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.green, AppColors.surface],
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.gold),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'OWNER MANAGEMENT PORTAL',
+                      style: TextStyle(
+                        color: AppColors.gold,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Welcome, ${widget.user.fullName}',
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Manage your properties and '
+                      'grow your rental business.',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              _statistics(rooms),
+              const SizedBox(height: 24),
+            ],
+            if (!_canManage)
+              Container(
+                margin: const EdgeInsets.only(bottom: 20),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.gold),
+                ),
+                child: const Text(
+                  'Owner verification required. '
+                  'Property management is disabled '
+                  'until your account is approved.',
+                ),
+              ),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                const Text(
+                  'My Properties',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                ElevatedButton.icon(
+                  onPressed: _canManage ? () => _openForm() : null,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Property'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            if (rooms.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(36),
+                child: Column(
+                  children: [
+                    Icon(Icons.apartment, color: AppColors.gold, size: 76),
+                    SizedBox(height: 16),
+                    Text(
+                      'No properties yet',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Add your first boarding house '
+                      'or rental room.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              )
+            else
+              ...rooms.map(
+                (room) => Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: _propertyCard(room),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+========== lib\features\owner\property_form_screen.dart ==========
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../models/app_user.dart';
+import '../../models/room.dart';
+import '../../repositories/owner_repository.dart';
+
+class PropertyFormScreen extends StatefulWidget {
+  final AppUser user;
+  final Room? room;
+
+  const PropertyFormScreen({super.key, required this.user, this.room});
+
+  @override
+  State<PropertyFormScreen> createState() => _PropertyFormScreenState();
+}
+
+class _PropertyFormScreenState extends State<PropertyFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _repository = OwnerRepository();
+
+  late final TextEditingController _title;
+  late final TextEditingController _location;
+  late final TextEditingController _city;
+  late final TextEditingController _barangay;
+  late final TextEditingController _school;
+  late final TextEditingController _landmark;
+  late final TextEditingController _price;
+  late final TextEditingController _totalSlots;
+  late final TextEditingController _availableSlots;
+  late final TextEditingController _description;
+  late final TextEditingController _amenities;
+  late final TextEditingController _rules;
+  late final TextEditingController _imageUrl;
+  late final TextEditingController _videoUrl;
+  late final TextEditingController _availableFrom;
+  late final TextEditingController _minimumStay;
+
+  late String _type;
+  late String _gender;
+  late String _utilities;
+
+  bool _saving = false;
+
+  bool get _editing => widget.room != null;
+
+  final _types = const [
+    'Shared Room',
+    'Studio',
+    'Dormitory Bed',
+    'Private Room',
+  ];
+
+  final _genderOptions = const ['Mixed', 'Male Only', 'Female Only'];
+
+  final _utilityOptions = const [
+    'Included',
+    'Submetered',
+    'Water Included',
+    'Electricity Included',
+    'Not Included',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+
+    final room = widget.room;
+
+    _title = TextEditingController(text: room?.title ?? '');
+
+    _location = TextEditingController(text: room?.location ?? '');
+
+    _city = TextEditingController(text: room?.city ?? 'Oroquieta');
+
+    _barangay = TextEditingController(text: room?.barangay ?? '');
+
+    _school = TextEditingController(text: room?.nearSchool ?? '');
+
+    _landmark = TextEditingController(text: room?.landmark ?? '');
+
+    _price = TextEditingController(text: room?.price.toString() ?? '');
+
+    _totalSlots = TextEditingController(
+      text: room?.totalSlots.toString() ?? '1',
+    );
+
+    _availableSlots = TextEditingController(
+      text: room?.slotsAvailable.toString() ?? '1',
+    );
+
+    _description = TextEditingController(text: room?.description ?? '');
+
+    _amenities = TextEditingController(text: room?.amenities.join(', ') ?? '');
+
+    _rules = TextEditingController(text: room?.rules.join('\n') ?? '');
+
+    _imageUrl = TextEditingController(text: room?.imageUrl ?? '');
+
+    _videoUrl = TextEditingController(text: room?.videoUrl ?? '');
+
+    _availableFrom = TextEditingController(text: room?.availableFrom ?? '');
+
+    _minimumStay = TextEditingController(
+      text: room?.minimumStayMonths.toString() ?? '1',
+    );
+
+    _type = _types.contains(room?.type) ? room!.type : 'Private Room';
+
+    _gender = _genderOptions.contains(room?.genderPolicy)
+        ? room!.genderPolicy
+        : 'Mixed';
+
+    _utilities = _utilityOptions.contains(room?.utilitiesIncluded)
+        ? room!.utilitiesIncluded
+        : 'Submetered';
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [
+      _title,
+      _location,
+      _city,
+      _barangay,
+      _school,
+      _landmark,
+      _price,
+      _totalSlots,
+      _availableSlots,
+      _description,
+      _amenities,
+      _rules,
+      _imageUrl,
+      _videoUrl,
+      _availableFrom,
+      _minimumStay,
+    ]) {
+      controller.dispose();
+    }
+
+    super.dispose();
+  }
+
+  List<String> _split(String value, Pattern separator) {
+    return value
+        .split(separator)
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toSet()
+        .toList();
+  }
+
+  void _message(String text) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (!widget.user.isVerified ||
+        widget.user.isSuspended ||
+        widget.user.role != UserRole.owner) {
+      _message('Verified owner account required.');
+      return;
+    }
+
+    final total = int.parse(_totalSlots.text);
+    final available = int.parse(_availableSlots.text);
+
+    if (available > total) {
+      _message('Available slots cannot exceed total slots.');
+      return;
+    }
+
+    setState(() => _saving = true);
+
+    try {
+      final previous = widget.room;
+
+      final room = Room(
+        id: previous?.id ?? '',
+        title: _title.text.trim(),
+        type: _type,
+        location: _location.text.trim(),
+        city: _city.text.trim(),
+        barangay: _barangay.text.trim(),
+        nearSchool: _school.text.trim(),
+        landmark: _landmark.text.trim(),
+        distanceKm: previous?.distanceKm ?? 0,
+        walkingMinutes: previous?.walkingMinutes ?? 0,
+        genderPolicy: _gender,
+        utilitiesIncluded: _utilities,
+        price: double.parse(_price.text),
+        amenities: _split(_amenities.text, ','),
+        tags: previous?.tags ?? [],
+        slotsAvailable: available,
+        totalSlots: total,
+        availableFrom: _availableFrom.text.trim(),
+        minimumStayMonths: int.parse(_minimumStay.text),
+        ownerId: widget.user.uid,
+        ownerName: widget.user.fullName,
+        ownerVerified: widget.user.isVerified,
+        description: _description.text.trim(),
+        rules: _split(_rules.text, '\n'),
+        imageUrl: _imageUrl.text.trim(),
+        videoUrl: _videoUrl.text.trim(),
+        latitude: previous?.latitude ?? 0,
+        longitude: previous?.longitude ?? 0,
+        isPublished: previous?.isPublished ?? false,
+      );
+
+      await _repository.saveProperty(room: room, editing: _editing);
+
+      if (!mounted) return;
+
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      _message('Unable to save property: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  String? _required(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'This field is required';
+    }
+
+    return null;
+  }
+
+  String? _integer(String? value, {int minimum = 0}) {
+    final number = int.tryParse(value ?? '');
+
+    if (number == null || number < minimum) {
+      return 'Enter a valid whole number';
+    }
+
+    return null;
+  }
+
+  String? _validUrl(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return null;
+    }
+
+    final uri = Uri.tryParse(value.trim());
+
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      return 'Enter a valid HTTPS URL';
+    }
+
+    return null;
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? Function(String?)? validator,
+    TextInputType? keyboardType,
+    int lines = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextFormField(
+        controller: controller,
+        enabled: !_saving,
+        validator: validator,
+        keyboardType: keyboardType,
+        maxLines: lines,
+        decoration: InputDecoration(
+          labelText: label,
+          alignLabelWithHint: lines > 1,
+        ),
+      ),
+    );
+  }
+
+  Widget _dropdown(
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String> onChanged,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: DropdownButtonFormField<String>(
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: options.map((option) {
+          return DropdownMenuItem(value: option, child: Text(option));
+        }).toList(),
+        onChanged: _saving
+            ? null
+            : (value) {
+                if (value != null) {
+                  onChanged(value);
+                }
+              },
+      ),
+    );
+  }
+
+  Widget _section(String title, IconData icon, List<Widget> children) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: AppColors.gold),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(_editing ? 'Edit Property' : 'Add Property')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 850),
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                _section('Property Information', Icons.apartment, [
+                  _field(_title, 'Property Name', validator: _required),
+                  _dropdown('Room Type', _type, _types, (value) {
+                    setState(() => _type = value);
+                  }),
+                  _field(
+                    _description,
+                    'Description',
+                    lines: 5,
+                    validator: _required,
+                  ),
+                ]),
+                _section('Location', Icons.location_on_outlined, [
+                  _field(_location, 'Complete Address', validator: _required),
+                  _field(_city, 'City', validator: _required),
+                  _field(_barangay, 'Barangay'),
+                  _field(_school, 'Nearby School'),
+                  _field(_landmark, 'Nearby Landmark'),
+                ]),
+                _section('Pricing and Availability', Icons.payments_outlined, [
+                  _field(
+                    _price,
+                    'Monthly Rent (PHP)',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    validator: (value) {
+                      final price = double.tryParse(value ?? '');
+
+                      if (price == null || !price.isFinite || price <= 0) {
+                        return 'Enter a valid price';
+                      }
+
+                      return null;
+                    },
+                  ),
+                  _field(
+                    _totalSlots,
+                    'Total Slots',
+                    keyboardType: TextInputType.number,
+                    validator: (value) => _integer(value, minimum: 1),
+                  ),
+                  _field(
+                    _availableSlots,
+                    'Available Slots',
+                    keyboardType: TextInputType.number,
+                    validator: _integer,
+                  ),
+                  _field(
+                    _minimumStay,
+                    'Minimum Stay (Months)',
+                    keyboardType: TextInputType.number,
+                    validator: (value) => _integer(value, minimum: 1),
+                  ),
+                  _field(_availableFrom, 'Available From (YYYY-MM-DD)'),
+                ]),
+                _section('Amenities and Policies', Icons.checklist, [
+                  _dropdown('Gender Policy', _gender, _genderOptions, (value) {
+                    setState(() => _gender = value);
+                  }),
+                  _dropdown('Utilities', _utilities, _utilityOptions, (value) {
+                    setState(() => _utilities = value);
+                  }),
+                  _field(_amenities, 'Amenities (comma separated)', lines: 3),
+                  _field(_rules, 'House Rules (one per line)', lines: 4),
+                ]),
+                _section('Property Media', Icons.image_outlined, [
+                  _field(_imageUrl, 'Property Image URL', validator: _validUrl),
+                  _field(
+                    _videoUrl,
+                    'Virtual Tour Video URL',
+                    validator: _validUrl,
+                  ),
+                  const Text(
+                    'Media uploads will be added '
+                    'in a separate implementation.',
+                    style: TextStyle(color: AppColors.sage),
+                  ),
+                ]),
+                ElevatedButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined),
+                  label: Text(
+                    _saving
+                        ? 'Saving...'
+                        : _editing
+                        ? 'Save Changes'
+                        : 'Create Property Draft',
+                  ),
+                ),
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+========== lib\repositories\owner_repository.dart ==========
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/room.dart';
+
+class OwnerRepository {
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  CollectionReference<Map<String, dynamic>> get _rooms =>
+      _db.collection('rooms');
+
+  String get _uid {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      throw StateError('Authentication required.');
+    }
+
+    return user.uid;
+  }
+
+  Stream<List<Room>> watchProperties() {
+    return _rooms.where('ownerId', isEqualTo: _uid).snapshots().map((snapshot) {
+      final rooms = snapshot.docs
+          .map((doc) => Room.fromMap(doc.id, doc.data()))
+          .toList();
+
+      rooms.sort((a, b) => a.title.compareTo(b.title));
+
+      return rooms;
+    });
+  }
+
+  Future<void> saveProperty({required Room room, required bool editing}) async {
+    final uid = _uid;
+
+    if (room.ownerId != uid) {
+      throw StateError('Invalid property owner.');
+    }
+
+    if (editing) {
+      await _db.runTransaction((transaction) async {
+        final reference = _rooms.doc(room.id);
+        final snapshot = await transaction.get(reference);
+        final data = snapshot.data();
+
+        if (data == null || data['ownerId'] != uid) {
+          throw StateError('Property access denied.');
+        }
+
+        transaction.update(reference, {
+          ...room.toMap(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } else {
+      await _rooms.add({
+        ...room.toMap(),
+        'isPublished': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  Future<void> setPublished(String roomId, bool published) async {
+    final uid = _uid;
+
+    await _db.runTransaction((transaction) async {
+      final reference = _rooms.doc(roomId);
+      final snapshot = await transaction.get(reference);
+      final data = snapshot.data();
+
+      if (data == null || data['ownerId'] != uid) {
+        throw StateError('Property access denied.');
+      }
+
+      transaction.update(reference, {
+        'isPublished': published,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> deleteProperty(String roomId) async {
+    final uid = _uid;
+
+    await _db.runTransaction((transaction) async {
+      final reference = _rooms.doc(roomId);
+      final snapshot = await transaction.get(reference);
+      final data = snapshot.data();
+
+      if (data == null || data['ownerId'] != uid) {
+        throw StateError('Property access denied.');
+      }
+
+      if (data['isPublished'] == true) {
+        throw StateError('Unpublish the property before deleting.');
+      }
+
+      if (data['slotsAvailable'] != data['totalSlots']) {
+        throw StateError('Properties with occupied slots cannot be deleted.');
+      }
+
+      transaction.delete(reference);
+    });
+  }
+}
+
+========== lib\models\room.dart ==========
+class Room {
+  final String id;
+  final String title;
+  final String type;
+  final String location;
+  final String city;
+  final String barangay;
+  final String nearSchool;
+  final String landmark;
+  final double distanceKm;
+  final int walkingMinutes;
+  final String genderPolicy;
+  final String utilitiesIncluded;
+  final double price;
+  final List<String> amenities;
+  final List<String> tags;
+  final int slotsAvailable;
+  final int totalSlots;
+  final String availableFrom;
+  final int minimumStayMonths;
+  final String ownerId;
+  final String ownerName;
+  final bool ownerVerified;
+  final String description;
+  final List<String> rules;
+  final String imageUrl;
+  final String videoUrl;
+  final double latitude;
+  final double longitude;
+  final bool isPublished;
+
+  const Room({
+    required this.id,
+    required this.title,
+    required this.type,
+    required this.location,
+    required this.city,
+    required this.price,
+    required this.ownerId,
+    this.barangay = '',
+    this.nearSchool = '',
+    this.landmark = '',
+    this.distanceKm = 0,
+    this.walkingMinutes = 0,
+    this.genderPolicy = 'Mixed',
+    this.utilitiesIncluded = 'Submetered',
+    this.amenities = const [],
+    this.tags = const [],
+    this.slotsAvailable = 0,
+    this.totalSlots = 0,
+    this.availableFrom = '',
+    this.minimumStayMonths = 1,
+    this.ownerName = '',
+    this.ownerVerified = false,
+    this.description = '',
+    this.rules = const [],
+    this.imageUrl = '',
+    this.videoUrl = '',
+    this.latitude = 0,
+    this.longitude = 0,
+    this.isPublished = false,
+  });
+
+  bool get isAvailable => slotsAvailable > 0;
+
+  factory Room.fromMap(String id, Map<String, dynamic> data) {
+    return Room(
+      id: id,
+      title: data['title'] ?? '',
+      type: data['type'] ?? 'Private Room',
+      location: data['location'] ?? '',
+      city: data['city'] ?? 'Oroquieta',
+      barangay: data['barangay'] ?? '',
+      nearSchool: data['nearSchool'] ?? '',
+      landmark: data['landmark'] ?? '',
+      distanceKm: (data['distanceKm'] as num? ?? 0).toDouble(),
+      walkingMinutes: (data['walkingMinutes'] as num? ?? 0).toInt(),
+      genderPolicy: data['genderPolicy'] ?? 'Mixed',
+      utilitiesIncluded: data['utilitiesIncluded'] ?? 'Submetered',
+      price: (data['price'] as num? ?? 0).toDouble(),
+      amenities: List<String>.from(data['amenities'] ?? []),
+      tags: List<String>.from(data['tags'] ?? []),
+      slotsAvailable: (data['slotsAvailable'] as num? ?? 0).toInt(),
+      totalSlots: (data['totalSlots'] as num? ?? 0).toInt(),
+      availableFrom: data['availableFrom'] ?? '',
+      minimumStayMonths: (data['minimumStayMonths'] as num? ?? 1).toInt(),
+      ownerId: data['ownerId'] ?? '',
+      ownerName: data['ownerName'] ?? '',
+      ownerVerified: data['ownerVerified'] == true,
+      description: data['description'] ?? '',
+      rules: List<String>.from(data['rules'] ?? []),
+      imageUrl: data['imageUrl'] ?? '',
+      videoUrl: data['videoUrl'] ?? '',
+      latitude: (data['latitude'] as num? ?? 0).toDouble(),
+      longitude: (data['longitude'] as num? ?? 0).toDouble(),
+      isPublished: data['isPublished'] == true,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'title': title,
+      'type': type,
+      'location': location,
+      'city': city,
+      'barangay': barangay,
+      'nearSchool': nearSchool,
+      'landmark': landmark,
+      'distanceKm': distanceKm,
+      'walkingMinutes': walkingMinutes,
+      'genderPolicy': genderPolicy,
+      'utilitiesIncluded': utilitiesIncluded,
+      'price': price,
+      'amenities': amenities,
+      'tags': tags,
+      'slotsAvailable': slotsAvailable,
+      'totalSlots': totalSlots,
+      'availableFrom': availableFrom,
+      'minimumStayMonths': minimumStayMonths,
+      'ownerId': ownerId,
+      'ownerName': ownerName,
+      'ownerVerified': ownerVerified,
+      'description': description,
+      'rules': rules,
+      'imageUrl': imageUrl,
+      'videoUrl': videoUrl,
+      'latitude': latitude,
+      'longitude': longitude,
+      'isPublished': isPublished,
+    };
+  }
+}

@@ -1,0 +1,1738 @@
+
+========== firestore.rules ==========
+
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // AUTHENTICATION
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn()
+        && request.auth.uid == uid;
+    }
+
+    function emailVerified() {
+      return signedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    function userExists() {
+      return signedIn()
+        && exists(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        );
+    }
+
+    function currentUser() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data;
+    }
+
+    function activeUser() {
+      return emailVerified()
+        && userExists()
+        && currentUser().isSuspended == false;
+    }
+
+    // ROLE-BASED ACCESS CONTROL
+
+    function isRenter() {
+      return activeUser()
+        && currentUser().role == 'renter';
+    }
+
+    function isOwner() {
+      return activeUser()
+        && currentUser().role == 'owner';
+    }
+
+    function isVerifiedOwner() {
+      return isOwner()
+        && currentUser().isVerified == true;
+    }
+
+    function isAdmin() {
+      return activeUser()
+        && currentUser().role in [
+          'admin',
+          'super_admin'
+        ];
+    }
+
+    function isSuperAdmin() {
+      return activeUser()
+        && currentUser().role == 'super_admin';
+    }
+
+
+function validSuspensionUpdate(uid) {
+  let before = resource.data;
+  let after = request.resource.data;
+
+  return isAdmin()
+
+    && uid != request.auth.uid
+
+    && before.role in ['renter', 'owner']
+
+    && after.diff(before)
+      .affectedKeys()
+      .hasOnly([
+        'isSuspended',
+        'lastAdminActionId'
+      ])
+
+    && after.isSuspended is bool
+
+    && after.isSuspended != before.isSuspended
+
+    && after.lastAdminActionId is string
+
+    && after.lastAdminActionId.matches(
+      '[A-Za-z0-9]{20}'
+    )
+
+    && validSuspensionAudit(uid);
+}
+
+function validSuspensionAudit(uid) {
+  let logId =
+    request.resource.data.lastAdminActionId;
+
+  let logPath =
+    /databases/$(database)/documents/audit_logs/$(logId);
+
+  let log = getAfter(logPath).data;
+
+  return !exists(logPath)
+
+    && existsAfter(logPath)
+
+    && log.actorId == request.auth.uid
+
+    && log.targetId == uid
+
+    && log.targetType == 'user'
+
+    && log.previousStatus ==
+      resource.data.isSuspended
+
+    && log.newStatus ==
+      request.resource.data.isSuspended
+
+    && log.action == (
+      request.resource.data.isSuspended
+        ? 'USER_SUSPENDED'
+        : 'USER_REACTIVATED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+function validAuditCreation(logId) {
+  let log = request.resource.data;
+
+  let targetPath =
+    /databases/$(database)/documents/users/$(log.targetId);
+
+  let before = get(targetPath).data;
+  let after = getAfter(targetPath).data;
+
+  return isAdmin()
+
+    && log.keys().hasAll([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.keys().hasOnly([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.actorId == request.auth.uid
+
+    && log.actorName == currentUser().fullName
+
+    && log.actorRole == currentUser().role
+
+    && log.targetId is string
+
+    && log.targetId != request.auth.uid
+
+    && log.targetType == 'user'
+
+    && log.description is string
+
+    && log.description.size() >= 5
+
+    && log.description.size() <= 500
+
+    && log.previousStatus is bool
+
+    && log.newStatus is bool
+
+    && log.previousStatus != log.newStatus
+
+    && before.role in ['renter', 'owner']
+
+    && before.isSuspended == log.previousStatus
+
+    && after.isSuspended == log.newStatus
+
+    && after.lastAdminActionId == logId
+
+    && after.diff(before)
+      .affectedKeys()
+      .hasOnly([
+        'isSuspended',
+        'lastAdminActionId'
+      ])
+
+    && log.action == (
+      log.newStatus
+        ? 'USER_SUSPENDED'
+        : 'USER_REACTIVATED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+
+function validRoleTransition(before, after) {
+  return (
+    (
+      before.role == 'renter'
+      && after.role == 'admin'
+      && before.isSuspended == false
+    )
+    ||
+    (
+      before.role == 'admin'
+      && after.role == 'renter'
+    )
+  )
+  && after.diff(before)
+    .affectedKeys()
+    .hasOnly([
+      'role',
+      'lastAdminActionId'
+    ]);
+}
+
+function validRoleUpdate(uid) {
+  let before = resource.data;
+  let after = request.resource.data;
+
+  return isSuperAdmin()
+
+    && uid != request.auth.uid
+
+    && validRoleTransition(before, after)
+
+    && after.lastAdminActionId is string
+
+    && after.lastAdminActionId.matches(
+      '[A-Za-z0-9]{20}'
+    )
+
+    && validRoleAudit(uid);
+}
+
+function validRoleAudit(uid) {
+  let logId =
+    request.resource.data.lastAdminActionId;
+
+  let logPath =
+    /databases/$(database)/documents/audit_logs/$(logId);
+
+  let log = getAfter(logPath).data;
+
+  return !exists(logPath)
+
+    && existsAfter(logPath)
+
+    && log.actorId == request.auth.uid
+
+    && log.actorName == currentUser().fullName
+
+    && log.actorRole == 'super_admin'
+
+    && log.targetId == uid
+
+    && log.targetType == 'user'
+
+    && log.previousStatus == resource.data.role
+
+    && log.newStatus == request.resource.data.role
+
+    && log.description is string
+
+    && log.description.size() >= 5
+
+    && log.description.size() <= 500
+
+    && log.action == (
+      request.resource.data.role == 'admin'
+        ? 'ROLE_ASSIGNED'
+        : 'ROLE_CHANGED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+function validRoleAuditCreation(logId) {
+  let log = request.resource.data;
+
+  let targetPath =
+    /databases/$(database)/documents/users/$(log.targetId);
+
+  let before = get(targetPath).data;
+  let after = getAfter(targetPath).data;
+
+  return isSuperAdmin()
+
+    && logId.matches('[A-Za-z0-9]{20}')
+
+    && log.keys().hasAll([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.keys().hasOnly([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.actorId == request.auth.uid
+
+    && log.actorName == currentUser().fullName
+
+    && log.actorRole == 'super_admin'
+
+    && log.targetId is string
+
+    && log.targetId != request.auth.uid
+
+    && log.targetType == 'user'
+
+    && log.description is string
+
+    && log.description.size() >= 5
+
+    && log.description.size() <= 500
+
+    && log.previousStatus is string
+
+    && log.newStatus is string
+
+    && validRoleTransition(before, after)
+
+    && before.role == log.previousStatus
+
+    && after.role == log.newStatus
+
+    && after.lastAdminActionId == logId
+
+    && log.action == (
+      log.newStatus == 'admin'
+        ? 'ROLE_ASSIGNED'
+        : 'ROLE_CHANGED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+
+    // PROPERTY VALIDATION
+
+    function validRoom(data) {
+      return data.keys().hasAll([
+        'title',
+        'type',
+        'location',
+        'city',
+        'barangay',
+        'nearSchool',
+        'landmark',
+        'distanceKm',
+        'walkingMinutes',
+        'genderPolicy',
+        'utilitiesIncluded',
+        'price',
+        'amenities',
+        'tags',
+        'slotsAvailable',
+        'totalSlots',
+        'availableFrom',
+        'minimumStayMonths',
+        'ownerId',
+        'ownerName',
+        'ownerVerified',
+        'description',
+        'rules',
+        'imageUrl',
+        'videoUrl',
+        'latitude',
+        'longitude',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+
+      && data.keys().hasOnly([
+        'title',
+        'type',
+        'location',
+        'city',
+        'barangay',
+        'nearSchool',
+        'landmark',
+        'distanceKm',
+        'walkingMinutes',
+        'genderPolicy',
+        'utilitiesIncluded',
+        'price',
+        'amenities',
+        'tags',
+        'slotsAvailable',
+        'totalSlots',
+        'availableFrom',
+        'minimumStayMonths',
+        'ownerId',
+        'ownerName',
+        'ownerVerified',
+        'description',
+        'rules',
+        'imageUrl',
+        'videoUrl',
+        'latitude',
+        'longitude',
+        'isPublished',
+        'createdAt',
+        'updatedAt',
+        'isRestricted',
+        'moderationReason',
+        'moderatedBy',
+        'moderatedAt',
+        'lastAdminActionId'
+      ])
+
+      && data.title is string
+      && data.title.size() >= 1
+      && data.title.size() <= 150
+
+      && data.location is string
+      && data.location.size() >= 1
+      && data.location.size() <= 300
+
+      && data.city is string
+      && data.city.size() >= 1
+      && data.city.size() <= 100
+
+      && data.type in [
+        'Shared Room',
+        'Studio',
+        'Dormitory Bed',
+        'Private Room'
+      ]
+
+      && data.price is number
+      && data.price > 0
+      && data.price <= 1000000
+
+      && data.totalSlots is int
+      && data.totalSlots > 0
+      && data.totalSlots <= 10000
+
+      && data.slotsAvailable is int
+      && data.slotsAvailable >= 0
+      && data.slotsAvailable <= data.totalSlots
+
+      && data.minimumStayMonths is int
+      && data.minimumStayMonths >= 1
+      && data.minimumStayMonths <= 120
+
+      && data.description is string
+      && data.description.size() <= 10000
+
+      && data.amenities is list
+      && data.amenities.size() <= 100
+
+      && data.tags is list
+      && data.tags.size() <= 100
+
+      && data.rules is list
+      && data.rules.size() <= 100
+
+      && data.ownerId is string
+      && data.ownerName is string
+      && data.ownerVerified == true
+
+      && data.barangay is string
+      && data.nearSchool is string
+      && data.landmark is string
+      && data.distanceKm is number
+      && data.distanceKm >= 0
+      && data.walkingMinutes is int
+      && data.walkingMinutes >= 0
+
+      && data.genderPolicy in [
+        'Mixed',
+        'Male Only',
+        'Female Only'
+      ]
+
+      && data.utilitiesIncluded in [
+        'Included',
+        'Submetered',
+        'Water Included',
+        'Electricity Included',
+        'Not Included'
+      ]
+
+      && data.availableFrom is string
+
+      && data.imageUrl is string
+      && data.imageUrl.size() <= 2000
+      && (
+        data.imageUrl == ''
+        || data.imageUrl.matches('https://.+')
+      )
+
+      && data.videoUrl is string
+      && data.videoUrl.size() <= 2000
+      && (
+        data.videoUrl == ''
+        || data.videoUrl.matches('https://.+')
+      )
+
+      && data.latitude is number
+      && data.latitude >= -90
+      && data.latitude <= 90
+
+      && data.longitude is number
+      && data.longitude >= -180
+      && data.longitude <= 180
+
+      && data.isPublished is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // USER ACCOUNTS
+
+
+function validOwnerVerificationUpdate(uid) {
+  let before = resource.data;
+  let after = request.resource.data;
+
+  return isAdmin()
+
+    && uid != request.auth.uid
+
+    && before.role == 'owner'
+
+    && after.diff(before)
+      .affectedKeys()
+      .hasOnly([
+        'isVerified',
+        'lastAdminActionId'
+      ])
+
+    && after.isVerified is bool
+
+    && before.isVerified != after.isVerified
+
+    && (
+      after.isVerified == false
+      || before.isSuspended == false
+    )
+
+    && after.lastAdminActionId is string
+
+    && after.lastAdminActionId.matches(
+      '[A-Za-z0-9]{20}'
+    )
+
+    && validOwnerVerificationAudit(uid);
+}
+
+function validOwnerVerificationAudit(uid) {
+  let logId =
+    request.resource.data.lastAdminActionId;
+
+  let logPath =
+    /databases/$(database)/documents/audit_logs/$(logId);
+
+  let log = getAfter(logPath).data;
+
+  return !exists(logPath)
+
+    && existsAfter(logPath)
+
+    && log.actorId == request.auth.uid
+
+    && log.targetId == uid
+
+    && log.targetType == 'user'
+
+    && log.previousStatus ==
+      resource.data.isVerified
+
+    && log.newStatus ==
+      request.resource.data.isVerified
+
+    && log.action == (
+      request.resource.data.isVerified
+        ? 'OWNER_VERIFIED'
+        : 'OWNER_VERIFICATION_REVOKED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+function validVerificationAuditCreation(logId) {
+  let log = request.resource.data;
+
+  let targetPath =
+    /databases/$(database)/documents/users/$(log.targetId);
+
+  let before = get(targetPath).data;
+
+  let after = getAfter(targetPath).data;
+
+  return isAdmin()
+
+    && log.keys().hasAll([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.keys().hasOnly([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.actorId == request.auth.uid
+
+    && log.actorName == currentUser().fullName
+
+    && log.actorRole == currentUser().role
+
+    && log.targetId is string
+
+    && log.targetId != request.auth.uid
+
+    && log.targetType == 'user'
+
+    && log.description is string
+
+    && log.description.size() >= 5
+
+    && log.description.size() <= 500
+
+    && log.previousStatus is bool
+
+    && log.newStatus is bool
+
+    && log.previousStatus != log.newStatus
+
+    && before.role == 'owner'
+
+    && before.isVerified == log.previousStatus
+
+    && after.isVerified == log.newStatus
+
+    && (
+      log.newStatus == false
+      || before.isSuspended == false
+    )
+
+    && after.lastAdminActionId == logId
+
+    && after.diff(before)
+      .affectedKeys()
+      .hasOnly([
+        'isVerified',
+        'lastAdminActionId'
+      ])
+
+    && log.action == (
+      log.newStatus
+        ? 'OWNER_VERIFIED'
+        : 'OWNER_VERIFICATION_REVOKED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+
+    match /users/{uid} {
+
+      allow create: if isSelf(uid)
+
+        && request.resource.data.keys().hasAll([
+          'uid',
+          'fullName',
+          'email',
+          'role',
+          'isVerified',
+          'isSuspended',
+          'createdAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'role',
+          'isVerified',
+          'isSuspended',
+          'createdAt'
+        ])
+
+        && request.resource.data.uid == uid
+
+        && request.resource.data.email
+          == request.auth.token.email
+
+        && request.resource.data.fullName is string
+
+        && request.resource.data.fullName.size() >= 2
+
+        && request.resource.data.fullName.size() <= 100
+
+        && request.resource.data.role in [
+          'renter',
+          'owner'
+        ]
+
+        && request.resource.data.isVerified == false
+
+        && request.resource.data.isSuspended == false
+
+        && request.resource.data.createdAt == request.time;
+
+allow get: if isSelf(uid) || isAdmin();
+
+allow list: if isAdmin();
+
+
+
+allow update: if (
+
+  isSelf(uid)
+
+  && activeUser()
+
+  && request.resource.data.diff(resource.data)
+    .affectedKeys()
+    .hasOnly(['fullName'])
+
+  && request.resource.data.fullName is string
+
+  && request.resource.data.fullName.size() >= 2
+
+  && request.resource.data.fullName.size() <= 100
+
+) || validSuspensionUpdate(uid)
+  || validOwnerVerificationUpdate(uid)
+  || validRoleUpdate(uid);
+
+
+      allow delete: if false;
+
+      // FAVORITES
+
+      match /favorites/{roomId} {
+
+        allow get, list: if isRenter()
+          && isSelf(uid);
+
+        allow create: if isRenter()
+          && isSelf(uid)
+
+          && request.resource.data.keys().hasAll([
+            'roomId',
+            'createdAt'
+          ])
+
+          && request.resource.data.keys().hasOnly([
+            'roomId',
+            'createdAt'
+          ])
+
+          && request.resource.data.roomId == roomId
+
+          && request.resource.data.createdAt
+            == request.time
+
+          && exists(
+            /databases/$(database)/documents/rooms/$(roomId)
+          )
+
+          && get(
+            /databases/$(database)/documents/rooms/$(roomId)
+          ).data.isPublished == true;
+
+        allow delete: if isRenter()
+          && isSelf(uid);
+
+        allow update: if false;
+      }
+    }
+
+    
+    function validPropertyModerationUpdate(roomId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let logId = after.lastAdminActionId;
+
+      let logPath =
+        /databases/$(database)/documents/audit_logs/$(logId);
+
+      let log = getAfter(logPath).data;
+
+      return isAdmin()
+
+        && after.diff(before).affectedKeys().hasOnly([
+          'isRestricted',
+          'isPublished',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'lastAdminActionId',
+          'updatedAt'
+        ])
+
+        && after.isRestricted is bool
+
+        && after.isRestricted !=
+          before.get('isRestricted', false)
+
+        && after.isPublished == false
+
+        && after.moderationReason is string
+
+        && after.moderationReason.size() >= 5
+
+        && after.moderationReason.size() <= 500
+
+        && after.moderatedBy == request.auth.uid
+
+        && after.moderatedAt == request.time
+
+        && after.updatedAt == request.time
+
+        && logId is string
+
+        && logId.matches('[A-Za-z0-9]{20}')
+
+        && !exists(logPath)
+
+        && existsAfter(logPath)
+
+        && log.actorId == request.auth.uid
+
+        && log.targetId == roomId
+
+        && log.targetType == 'property'
+
+        && log.description == after.moderationReason
+
+        && log.previousStatus ==
+          before.get('isRestricted', false)
+
+        && log.newStatus == after.isRestricted
+
+        && log.action == (
+          after.isRestricted
+            ? 'PROPERTY_RESTRICTED'
+            : 'PROPERTY_RESTRICTION_LIFTED'
+        )
+
+        && log.createdAt == request.time;
+    }
+
+    function validPropertyAuditCreation(logId) {
+      let log = request.resource.data;
+
+      let targetPath =
+        /databases/$(database)/documents/rooms/$(log.targetId);
+
+      let before = get(targetPath).data;
+      let after = getAfter(targetPath).data;
+
+      return isAdmin()
+
+        && log.keys().hasAll([
+          'actorId',
+          'actorName',
+          'actorRole',
+          'action',
+          'targetId',
+          'targetType',
+          'description',
+          'previousStatus',
+          'newStatus',
+          'createdAt'
+        ])
+
+        && log.keys().hasOnly([
+          'actorId',
+          'actorName',
+          'actorRole',
+          'action',
+          'targetId',
+          'targetType',
+          'description',
+          'previousStatus',
+          'newStatus',
+          'createdAt'
+        ])
+
+        && log.actorId == request.auth.uid
+
+        && log.actorName == currentUser().fullName
+
+        && log.actorRole == currentUser().role
+
+        && log.targetId is string
+
+        && log.targetType == 'property'
+
+        && log.description is string
+
+        && log.description.size() >= 5
+
+        && log.description.size() <= 500
+
+        && log.previousStatus is bool
+
+        && log.newStatus is bool
+
+        && log.previousStatus != log.newStatus
+
+        && before.get('isRestricted', false)
+          == log.previousStatus
+
+        && after.isRestricted == log.newStatus
+
+        && after.isPublished == false
+
+        && after.lastAdminActionId == logId
+
+        && after.moderatedBy == request.auth.uid
+
+        && after.moderationReason == log.description
+
+        && after.moderatedAt == request.time
+
+        && after.updatedAt == request.time
+
+        && after.diff(before).affectedKeys().hasOnly([
+          'isRestricted',
+          'isPublished',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'lastAdminActionId',
+          'updatedAt'
+        ])
+
+        && log.action == (
+          log.newStatus
+            ? 'PROPERTY_RESTRICTED'
+            : 'PROPERTY_RESTRICTION_LIFTED'
+        )
+
+        && log.createdAt == request.time;
+    }
+
+    // PROPERTY MANAGEMENT
+
+    
+    match /rooms/{roomId} {
+
+      allow get, list: if activeUser()
+        && (
+          isAdmin()
+          || resource.data.isPublished == true
+          || (
+            isOwner()
+            && resource.data.ownerId == request.auth.uid
+          )
+        );
+
+      allow create: if isVerifiedOwner()
+
+        && validRoom(request.resource.data)
+
+        && !request.resource.data.keys().hasAny([
+          'isRestricted',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'lastAdminActionId'
+        ])
+
+        && request.resource.data.ownerId
+          == request.auth.uid
+
+        && request.resource.data.ownerName
+          == currentUser().fullName
+
+        && request.resource.data.isPublished == false
+
+        && request.resource.data.createdAt
+          == request.time
+
+        && request.resource.data.updatedAt
+          == request.time;
+
+      allow update: if (
+
+        isVerifiedOwner()
+
+        && resource.data.ownerId
+          == request.auth.uid
+
+        && request.resource.data.ownerId
+          == resource.data.ownerId
+
+        && request.resource.data.ownerName
+          == currentUser().fullName
+
+        && request.resource.data.createdAt
+          == resource.data.createdAt
+
+        && request.resource.data.updatedAt
+          == request.time
+
+        && validRoom(request.resource.data)
+
+        && !request.resource.data.diff(resource.data)
+          .affectedKeys().hasAny([
+            'isRestricted',
+            'moderationReason',
+            'moderatedBy',
+            'moderatedAt',
+            'lastAdminActionId'
+          ])
+
+        && (
+          resource.data.get('isRestricted', false) == false
+          || request.resource.data.isPublished == false
+        )
+
+      ) || validPropertyModerationUpdate(roomId);
+
+      allow delete: if isVerifiedOwner()
+
+        && resource.data.ownerId
+          == request.auth.uid
+
+        && resource.data.isPublished == false
+
+        && resource.data.get('isRestricted', false) == false
+
+        && resource.data.slotsAvailable
+          == resource.data.totalSlots;
+    }
+
+    // ADMINISTRATIVE AUDIT LOGS
+
+
+
+match /audit_logs/{logId} {
+
+  allow get, list: if isAdmin();
+
+  allow create: if validAuditCreation(logId)
+    || validVerificationAuditCreation(logId)
+    || validPropertyAuditCreation(logId)
+    || validRoleAuditCreation(logId);
+
+  allow update, delete: if false;
+}
+
+
+
+    // DEFAULT DENY
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+
+========== firestore.indexes.json ==========
+
+{
+  "indexes": [],
+  "fieldOverrides": []
+}
+
+========== lib\models\booking_request.dart ==========
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+// ==========================================
+// BOOKING STATUS
+// ==========================================
+
+enum BookingStatus { pending, approved, rejected, cancelled, active, completed }
+
+extension BookingStatusExtension on BookingStatus {
+  String get value {
+    return name;
+  }
+
+  String get label {
+    return switch (this) {
+      BookingStatus.pending => 'Pending review',
+      BookingStatus.approved => 'Approved',
+      BookingStatus.rejected => 'Rejected',
+      BookingStatus.cancelled => 'Cancelled',
+      BookingStatus.active => 'Active tenancy',
+      BookingStatus.completed => 'Completed',
+    };
+  }
+
+  bool get isFinal {
+    return this == BookingStatus.rejected ||
+        this == BookingStatus.cancelled ||
+        this == BookingStatus.completed;
+  }
+
+  bool get reservesSlot {
+    return this == BookingStatus.approved || this == BookingStatus.active;
+  }
+}
+
+// ==========================================
+// BOOKING REQUEST MODEL
+// ==========================================
+
+class BookingRequest {
+  final String id;
+
+  // Property information.
+  final String roomId;
+  final String roomTitle;
+  final String roomType;
+  final String roomLocation;
+  final String roomImageUrl;
+
+  // Property owner information.
+  final String ownerId;
+  final String ownerName;
+
+  // Renter information.
+  final String renterId;
+  final String renterName;
+
+  // Rental information.
+  final double monthlyRent;
+  final DateTime moveInDate;
+  final int durationMonths;
+
+  // Application information.
+  final String message;
+  final BookingStatus status;
+  final String decisionReason;
+
+  // Timestamps.
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final DateTime? approvedAt;
+  final DateTime? activatedAt;
+  final DateTime? completedAt;
+
+  const BookingRequest({
+    required this.id,
+    required this.roomId,
+    required this.roomTitle,
+    required this.roomType,
+    required this.roomLocation,
+    required this.ownerId,
+    required this.ownerName,
+    required this.renterId,
+    required this.renterName,
+    required this.monthlyRent,
+    required this.moveInDate,
+    required this.durationMonths,
+    this.roomImageUrl = '',
+    this.message = '',
+    this.status = BookingStatus.pending,
+    this.decisionReason = '',
+    this.createdAt,
+    this.updatedAt,
+    this.approvedAt,
+    this.activatedAt,
+    this.completedAt,
+  });
+
+  // ==========================================
+  // BOOKING INFORMATION
+  // ==========================================
+
+  String get statusLabel => status.label;
+
+  bool get isPending => status == BookingStatus.pending;
+
+  bool get isApproved => status == BookingStatus.approved;
+
+  bool get isRejected => status == BookingStatus.rejected;
+
+  bool get isCancelled => status == BookingStatus.cancelled;
+
+  bool get isActive => status == BookingStatus.active;
+
+  bool get isCompleted => status == BookingStatus.completed;
+
+  bool get isFinal => status.isFinal;
+
+  bool get reservesSlot => status.reservesSlot;
+
+  bool get canCancel => isPending;
+
+  bool get canApprove => isPending;
+
+  bool get canReject => isPending;
+
+  bool get canActivate => isApproved;
+
+  bool get canComplete => isActive;
+
+  // Estimated base rent for the entire duration.
+  // Deposits and utilities are not included.
+  double get estimatedTotalRent {
+    return monthlyRent * durationMonths;
+  }
+
+  // ==========================================
+  // ESTIMATED RENTAL END DATE
+  // ==========================================
+
+  DateTime get estimatedEndDate {
+    final targetMonth = DateTime.utc(
+      moveInDate.year,
+      moveInDate.month + durationMonths,
+      1,
+    );
+
+    final lastDay = DateTime.utc(
+      targetMonth.year,
+      targetMonth.month + 1,
+      0,
+    ).day;
+
+    final targetDay = moveInDate.day > lastDay ? lastDay : moveInDate.day;
+
+    return DateTime.utc(targetMonth.year, targetMonth.month, targetDay);
+  }
+
+  // ==========================================
+  // STATUS TRANSITION VALIDATION
+  // ==========================================
+
+  bool canTransitionTo(BookingStatus nextStatus) {
+    return switch (status) {
+      BookingStatus.pending =>
+        nextStatus == BookingStatus.approved ||
+            nextStatus == BookingStatus.rejected ||
+            nextStatus == BookingStatus.cancelled,
+
+      BookingStatus.approved => nextStatus == BookingStatus.active,
+
+      BookingStatus.active => nextStatus == BookingStatus.completed,
+
+      BookingStatus.rejected ||
+      BookingStatus.cancelled ||
+      BookingStatus.completed => false,
+    };
+  }
+
+  // ==========================================
+  // FIRESTORE DESERIALIZATION
+  // ==========================================
+
+  factory BookingRequest.fromMap(String id, Map<String, dynamic> data) {
+    final status = switch (data['status']) {
+      'pending' => BookingStatus.pending,
+      'approved' => BookingStatus.approved,
+      'rejected' => BookingStatus.rejected,
+      'cancelled' => BookingStatus.cancelled,
+      'active' => BookingStatus.active,
+      'completed' => BookingStatus.completed,
+      _ => throw StateError('Invalid booking status.'),
+    };
+
+    final moveInDate = _readDate(data['moveInDate']);
+
+    if (moveInDate == null) {
+      throw StateError('Invalid booking move-in date.');
+    }
+
+    final monthlyRent = data['monthlyRent'];
+    final durationMonths = data['durationMonths'];
+
+    if (monthlyRent is! num || !monthlyRent.isFinite || monthlyRent <= 0) {
+      throw StateError('Invalid monthly rental price.');
+    }
+
+    if (durationMonths is! int || durationMonths < 1 || durationMonths > 120) {
+      throw StateError('Invalid rental duration.');
+    }
+
+    return BookingRequest(
+      id: id,
+
+      roomId: _requiredString(data, 'roomId'),
+
+      roomTitle: _requiredString(data, 'roomTitle'),
+
+      roomType: _requiredString(data, 'roomType'),
+
+      roomLocation: _requiredString(data, 'roomLocation'),
+
+      roomImageUrl: data['roomImageUrl']?.toString() ?? '',
+
+      ownerId: _requiredString(data, 'ownerId'),
+
+      ownerName: _requiredString(data, 'ownerName'),
+
+      renterId: _requiredString(data, 'renterId'),
+
+      renterName: _requiredString(data, 'renterName'),
+
+      monthlyRent: monthlyRent.toDouble(),
+
+      moveInDate: moveInDate.toUtc(),
+
+      durationMonths: durationMonths,
+
+      message: data['message']?.toString() ?? '',
+
+      status: status,
+
+      decisionReason: data['decisionReason']?.toString() ?? '',
+
+      createdAt: _readDate(data['createdAt']),
+
+      updatedAt: _readDate(data['updatedAt']),
+
+      approvedAt: _readDate(data['approvedAt']),
+
+      activatedAt: _readDate(data['activatedAt']),
+
+      completedAt: _readDate(data['completedAt']),
+    );
+  }
+
+  // ==========================================
+  // FIRESTORE SERIALIZATION
+  // ==========================================
+
+  Map<String, dynamic> toMap() {
+    return {
+      'roomId': roomId,
+      'roomTitle': roomTitle,
+      'roomType': roomType,
+      'roomLocation': roomLocation,
+      'roomImageUrl': roomImageUrl,
+
+      'ownerId': ownerId,
+      'ownerName': ownerName,
+
+      'renterId': renterId,
+      'renterName': renterName,
+
+      'monthlyRent': monthlyRent,
+
+      'moveInDate': Timestamp.fromDate(moveInDate.toUtc()),
+
+      'durationMonths': durationMonths,
+
+      'message': message,
+
+      'status': status.value,
+
+      'decisionReason': decisionReason,
+
+      'createdAt': _writeDate(createdAt),
+      'updatedAt': _writeDate(updatedAt),
+      'approvedAt': _writeDate(approvedAt),
+      'activatedAt': _writeDate(activatedAt),
+      'completedAt': _writeDate(completedAt),
+    };
+  }
+
+  // ==========================================
+  // DATE AND STRING HELPERS
+  // ==========================================
+
+  static DateTime? _readDate(dynamic value) {
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    return null;
+  }
+
+  static Timestamp? _writeDate(DateTime? value) {
+    if (value == null) return null;
+
+    return Timestamp.fromDate(value);
+  }
+
+  static String _requiredString(Map<String, dynamic> data, String key) {
+    final value = data[key];
+
+    if (value is! String || value.trim().isEmpty) {
+      throw StateError('Invalid booking field: $key');
+    }
+
+    return value;
+  }
+}
+
+========== lib\core\config\booking_config.dart ==========
+
+class BookingConfig {
+  BookingConfig._();
+
+  // Firestore collection.
+  static const String collectionName = 'booking_requests';
+
+  // Rental duration.
+  static const int minimumDurationMonths = 1;
+
+  static const int maximumDurationMonths = 120;
+
+  // Application message.
+  static const int maximumMessageLength = 1000;
+
+  // Owner rejection reason.
+  static const int minimumReasonLength = 5;
+
+  static const int maximumReasonLength = 500;
+
+  // Maximum advance application period.
+  static const int maximumAdvanceBookingDays = 365;
+
+  // One application reserves one property slot.
+  static const int slotsPerBooking = 1;
+
+  // Currency.
+  static const String currencyCode = 'PHP';
+
+  static const String currencySymbol = '₱';
+
+  // Booking list page size.
+  static const int pageSize = 30;
+
+  // Normalize a selected calendar date.
+  static DateTime normalizeDate(DateTime date) {
+    return DateTime.utc(date.year, date.month, date.day);
+  }
+
+  // Current Philippine calendar date.
+  static DateTime get today {
+    final now = DateTime.now().toUtc().add(const Duration(hours: 8));
+
+    return normalizeDate(now);
+  }
+
+  static DateTime get latestMoveInDate {
+    return today.add(const Duration(days: maximumAdvanceBookingDays));
+  }
+
+  // Validate the rental duration.
+  static bool isValidDuration({
+    required int duration,
+    required int propertyMinimumStay,
+  }) {
+    if (propertyMinimumStay < minimumDurationMonths ||
+        propertyMinimumStay > maximumDurationMonths) {
+      return false;
+    }
+
+    return duration >= propertyMinimumStay && duration <= maximumDurationMonths;
+  }
+
+  // Validate the selected move-in date.
+  static bool isValidMoveInDate(DateTime date) {
+    final selected = normalizeDate(date);
+
+    return !selected.isBefore(today) && !selected.isAfter(latestMoveInDate);
+  }
+
+  // Validate the application message.
+  static bool isValidMessage(String message) {
+    return message.trim().length <= maximumMessageLength;
+  }
+
+  // Validate the rejection reason.
+  static bool isValidDecisionReason(String reason) {
+    final length = reason.trim().length;
+
+    return length >= minimumReasonLength && length <= maximumReasonLength;
+  }
+}
+
+========== lib\repositories\owner_repository.dart ==========
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/room.dart';
+
+class OwnerRepository {
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  CollectionReference<Map<String, dynamic>> get _rooms =>
+      _db.collection('rooms');
+
+  String get _uid {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw StateError('Authentication is required.');
+    }
+
+    return user.uid;
+  }
+
+  // ==========================================
+  // WATCH OWNER PROPERTIES
+  // ==========================================
+
+  Stream<List<Room>> watchProperties() {
+    return _rooms.where('ownerId', isEqualTo: _uid).snapshots().map((snapshot) {
+      final properties = snapshot.docs.map((document) {
+        return Room.fromMap(document.id, document.data());
+      }).toList();
+
+      properties.sort(
+        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+      );
+
+      return properties;
+    });
+  }
+
+  // ==========================================
+  // CREATE OR UPDATE PROPERTY
+  // ==========================================
+
+  Future<void> saveProperty({required Room room, required bool editing}) async {
+    final uid = _uid;
+
+    if (room.ownerId != uid) {
+      throw StateError('You cannot manage another owner’s property.');
+    }
+
+    if (editing) {
+      final reference = _rooms.doc(room.id);
+
+      await _db.runTransaction<void>((transaction) async {
+        final snapshot = await transaction.get(reference);
+
+        if (!snapshot.exists) {
+          throw StateError('Property not found.');
+        }
+
+        final data = snapshot.data()!;
+
+        if (data['ownerId'] != uid) {
+          throw StateError('Permission denied.');
+        }
+
+        final updates = room.toMap();
+
+        // Preserve the current publication status.
+        updates.remove('isPublished');
+
+        // Administrative fields must never be
+        // overwritten by ordinary owner edits.
+        updates.remove('isRestricted');
+        updates.remove('moderationReason');
+        updates.remove('moderatedBy');
+        updates.remove('moderatedAt');
+        updates.remove('lastAdminActionId');
+
+        transaction.update(reference, {
+          ...updates,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+
+      return;
+    }
+
+    final data = room.toMap();
+
+    data.remove('isRestricted');
+    data.remove('moderationReason');
+    data.remove('moderatedBy');
+    data.remove('moderatedAt');
+    data.remove('lastAdminActionId');
+
+    await _rooms.add({
+      ...data,
+
+      // All newly created properties start as drafts.
+      'isPublished': false,
+
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // ==========================================
+  // PUBLISH OR UNPUBLISH PROPERTY
+  // ==========================================
+
+  Future<void> setPublished(String roomId, bool published) async {
+    final uid = _uid;
+    final reference = _rooms.doc(roomId);
+
+    await _db.runTransaction<void>((transaction) async {
+      final snapshot = await transaction.get(reference);
+
+      if (!snapshot.exists) {
+        throw StateError('Property not found.');
+      }
+
+      final data = snapshot.data()!;
+
+      if (data['ownerId'] != uid) {
+        throw StateError('You cannot manage another owner’s property.');
+      }
+
+      final isRestricted = data['isRestricted'] == true;
+
+      if (published && isRestricted) {
+        throw StateError(
+          'This property has been restricted by an '
+          'administrator and cannot be published.',
+        );
+      }
+
+      transaction.update(reference, {
+        'isPublished': published,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  // ==========================================
+  // DELETE PROPERTY
+  // ==========================================
+
+  Future<void> deleteProperty(String roomId) async {
+    final uid = _uid;
+    final reference = _rooms.doc(roomId);
+
+    await _db.runTransaction<void>((transaction) async {
+      final snapshot = await transaction.get(reference);
+
+      if (!snapshot.exists) {
+        throw StateError('Property not found.');
+      }
+
+      final data = snapshot.data()!;
+
+      if (data['ownerId'] != uid) {
+        throw StateError('Permission denied.');
+      }
+
+      if (data['isRestricted'] == true) {
+        throw StateError(
+          'Restricted properties cannot be deleted. '
+          'Please contact an administrator.',
+        );
+      }
+
+      if (data['isPublished'] == true) {
+        throw StateError('Unpublish the property before deleting it.');
+      }
+
+      final totalSlots = (data['totalSlots'] as num?)?.toInt() ?? 0;
+
+      final availableSlots = (data['slotsAvailable'] as num?)?.toInt() ?? 0;
+
+      if (availableSlots != totalSlots) {
+        throw StateError('Properties with occupied slots cannot be deleted.');
+      }
+
+      transaction.delete(reference);
+    });
+  }
+}

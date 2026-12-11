@@ -1,0 +1,901 @@
+
+========== lib\features\admin\admin_dashboard.dart ==========
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/security/rbac.dart';
+import '../../models/app_user.dart';
+import '../../services/auth_service.dart';
+
+class AdminDashboard extends StatelessWidget {
+  final AppUser user;
+
+  const AdminDashboard({super.key, required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    final superAdmin = user.role == UserRole.superAdmin;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(superAdmin ? 'Super Admin' : 'Admin Dashboard'),
+        actions: [
+          IconButton(
+            tooltip: 'Logout',
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              try {
+                await AuthService().logout();
+              } catch (_) {
+                if (!context.mounted) return;
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Unable to sign out.')),
+                );
+              }
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          const Icon(
+            Icons.admin_panel_settings_outlined,
+            size: 76,
+            color: AppColors.gold,
+          ),
+
+          const SizedBox(height: 20),
+
+          Text(
+            'Welcome, ${user.fullName}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            superAdmin ? 'Super Administrator' : 'Administrator',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.gold),
+          ),
+
+          const SizedBox(height: 32),
+
+          if (RBAC.hasPermission(user, Permission.manageUsers))
+            _module(Icons.people_outline, 'User Management'),
+
+          if (RBAC.hasPermission(user, Permission.verifyOwners))
+            _module(Icons.verified_user_outlined, 'Owner Verification'),
+
+          if (RBAC.hasPermission(user, Permission.moderateProperties))
+            _module(Icons.apartment, 'Property Moderation'),
+
+          if (RBAC.hasPermission(user, Permission.viewAuditLogs))
+            _module(Icons.history, 'Audit Logs'),
+
+          if (RBAC.hasPermission(user, Permission.assignRoles))
+            _module(Icons.security, 'Role Management'),
+        ],
+      ),
+    );
+  }
+
+  Widget _module(IconData icon, String title) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.all(16),
+          leading: Icon(icon, color: AppColors.gold, size: 30),
+          title: Text(title),
+          subtitle: const Text('Implementation pending'),
+        ),
+      ),
+    );
+  }
+}
+
+========== lib\core\security\rbac.dart ==========
+import '../../models/app_user.dart';
+
+enum Permission {
+  browseProperties,
+  saveProperties,
+  bookRoom,
+  manageProperties,
+  manageBookings,
+  manageTenants,
+  verifyOwners,
+  moderateProperties,
+  manageUsers,
+  assignRoles,
+  viewAuditLogs,
+}
+
+class RBAC {
+  RBAC._();
+
+  static const Map<UserRole, Set<Permission>> permissions = {
+    UserRole.renter: {
+      Permission.browseProperties,
+      Permission.saveProperties,
+      Permission.bookRoom,
+    },
+    UserRole.owner: {
+      Permission.browseProperties,
+      Permission.manageProperties,
+      Permission.manageBookings,
+      Permission.manageTenants,
+    },
+    UserRole.admin: {
+      Permission.browseProperties,
+      Permission.verifyOwners,
+      Permission.moderateProperties,
+      Permission.manageUsers,
+      Permission.viewAuditLogs,
+    },
+    UserRole.superAdmin: {
+      Permission.browseProperties,
+      Permission.verifyOwners,
+      Permission.moderateProperties,
+      Permission.manageUsers,
+      Permission.assignRoles,
+      Permission.viewAuditLogs,
+    },
+  };
+
+  static bool hasPermission(AppUser user, Permission permission) {
+    if (user.isSuspended) return false;
+
+    if (user.role == UserRole.owner &&
+        !user.isVerified &&
+        permission == Permission.manageProperties) {
+      return false;
+    }
+
+    return permissions[user.role]?.contains(permission) ?? false;
+  }
+}
+
+========== lib\models\app_user.dart ==========
+enum UserRole { renter, owner, admin, superAdmin }
+
+class AppUser {
+  final String uid;
+  final String fullName;
+  final String email;
+  final UserRole role;
+  final bool isVerified;
+  final bool isSuspended;
+
+  const AppUser({
+    required this.uid,
+    required this.fullName,
+    required this.email,
+    required this.role,
+    this.isVerified = false,
+    this.isSuspended = false,
+  });
+
+  factory AppUser.fromMap(String uid, Map<String, dynamic> data) {
+    final role = switch (data['role']) {
+      'renter' => UserRole.renter,
+      'owner' => UserRole.owner,
+      'admin' => UserRole.admin,
+      'super_admin' => UserRole.superAdmin,
+      _ => throw StateError('Invalid user role'),
+    };
+
+    return AppUser(
+      uid: uid,
+      fullName: data['fullName'] as String,
+      email: data['email'] as String,
+      role: role,
+      isVerified: data['isVerified'] == true,
+      isSuspended: data['isSuspended'] == true,
+    );
+  }
+
+  String get roleName {
+    return switch (role) {
+      UserRole.renter => 'renter',
+      UserRole.owner => 'owner',
+      UserRole.admin => 'admin',
+      UserRole.superAdmin => 'super_admin',
+    };
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'uid': uid,
+      'fullName': fullName,
+      'email': email,
+      'role': roleName,
+      'isVerified': isVerified,
+      'isSuspended': isSuspended,
+    };
+  }
+}
+
+========== lib\services\auth_service.dart ==========
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../models/app_user.dart';
+
+class AuthService {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  User? get currentUser => _auth.currentUser;
+
+  Stream<User?> get authStateChanges => _auth.userChanges();
+
+  // Register a renter or owner.
+  Future<void> register({
+    required String fullName,
+    required String email,
+    required String password,
+    required UserRole role,
+  }) async {
+    if (role != UserRole.renter && role != UserRole.owner) {
+      throw StateError('Invalid registration role.');
+    }
+
+    final credential = await _auth.createUserWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+
+    final user = credential.user;
+
+    if (user == null) {
+      throw StateError('Registration failed.');
+    }
+
+    final appUser = AppUser(
+      uid: user.uid,
+      fullName: fullName.trim(),
+      email: user.email!,
+      role: role,
+      isVerified: false,
+      isSuspended: false,
+    );
+
+    try {
+      await _db.collection('users').doc(user.uid).set({
+        ...appUser.toMap(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      try {
+        await user.delete();
+      } finally {
+        await _auth.signOut();
+      }
+
+      rethrow;
+    }
+
+    await user.sendEmailVerification();
+  }
+
+  // Login.
+  Future<void> login({required String email, required String password}) async {
+    await _auth.signInWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
+  // Retrieve user profile in real time.
+  Stream<AppUser?> watchProfile(String uid) {
+    return _db.collection('users').doc(uid).snapshots().map((snapshot) {
+      final data = snapshot.data();
+
+      if (data == null) {
+        return null;
+      }
+
+      return AppUser.fromMap(snapshot.id, data);
+    });
+  }
+
+  // Send email verification.
+  Future<void> sendVerificationEmail() async {
+    await _auth.currentUser?.sendEmailVerification();
+  }
+
+  // Refresh verification status.
+  Future<void> refreshUser() async {
+    await _auth.currentUser?.reload();
+    await _auth.currentUser?.getIdToken(true);
+  }
+
+  // Reset password.
+  Future<void> resetPassword(String email) async {
+    await _auth.sendPasswordResetEmail(email: email.trim());
+  }
+
+  // Logout.
+  Future<void> logout() async {
+    await _auth.signOut();
+  }
+}
+
+========== lib\core\theme\app_theme.dart ==========
+import 'package:material_ui/material_ui.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+class AppColors {
+  AppColors._();
+
+  // Existing colors — preserved for compatibility.
+  static const background = Color(0xFF081F19);
+  static const surface = Color(0xFF102E25);
+  static const green = Color(0xFF176B45);
+  static const gold = Color(0xFFC6A15B);
+  static const ivory = Color(0xFFF5F1E8);
+  static const sage = Color(0xFFA9BFB1);
+  static const border = Color(0xFF29483C);
+  static const success = Color(0xFF4CAF80);
+  static const error = Color(0xFFE57373);
+
+  // Premium additions.
+  static const champagne = Color(0xFFE8D5AE);
+  static const elevated = Color(0xFF193D31);
+  static const muted = Color(0xFF78958A);
+  static const terracotta = Color(0xFFB96E55);
+  static const warning = Color(0xFFE6B85C);
+  static const black = Color(0xFF04130F);
+
+  static const goldGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [champagne, gold, Color(0xFFA77B35)],
+  );
+
+  static const emeraldGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF235E46), surface, background],
+  );
+}
+
+class AppTheme {
+  AppTheme._();
+
+  static TextStyle editorial({
+    double fontSize = 36,
+    Color color = AppColors.ivory,
+    FontWeight fontWeight = FontWeight.w500,
+  }) {
+    return GoogleFonts.playfairDisplay(
+      fontSize: fontSize,
+      color: color,
+      fontWeight: fontWeight,
+      height: 1.15,
+      letterSpacing: -0.8,
+    );
+  }
+
+  static TextStyle eyebrow({Color color = AppColors.gold}) {
+    return GoogleFonts.manrope(
+      color: color,
+      fontSize: 11,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 2.4,
+    );
+  }
+
+  static ThemeData get dark {
+    final base = ThemeData(useMaterial3: true, brightness: Brightness.dark);
+
+    final typography = GoogleFonts.manropeTextTheme(base.textTheme)
+        .apply(bodyColor: AppColors.ivory, displayColor: AppColors.ivory);
+
+    return base.copyWith(
+      scaffoldBackgroundColor: AppColors.background,
+
+      colorScheme: const ColorScheme.dark(
+        primary: AppColors.gold,
+        onPrimary: AppColors.background,
+        secondary: AppColors.sage,
+        onSecondary: AppColors.background,
+        tertiary: AppColors.terracotta,
+        surface: AppColors.surface,
+        onSurface: AppColors.ivory,
+        error: AppColors.error,
+        outline: AppColors.border,
+      ),
+
+      textTheme: typography.copyWith(
+        displayLarge: editorial(fontSize: 60),
+        displayMedium: editorial(fontSize: 48),
+        displaySmall: editorial(fontSize: 36),
+
+        headlineLarge: editorial(fontSize: 32),
+        headlineMedium: editorial(fontSize: 28),
+
+        headlineSmall: GoogleFonts.manrope(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          color: AppColors.ivory,
+          letterSpacing: -0.5,
+        ),
+
+        titleLarge: GoogleFonts.manrope(
+          fontSize: 21,
+          fontWeight: FontWeight.w800,
+          color: AppColors.ivory,
+        ),
+
+        titleMedium: GoogleFonts.manrope(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ivory,
+        ),
+
+        bodyLarge: GoogleFonts.manrope(
+          fontSize: 16,
+          height: 1.6,
+          color: AppColors.ivory,
+        ),
+
+        bodyMedium: GoogleFonts.manrope(
+          fontSize: 14,
+          height: 1.6,
+          color: AppColors.ivory,
+        ),
+
+        bodySmall: GoogleFonts.manrope(
+          fontSize: 12,
+          height: 1.5,
+          color: AppColors.sage,
+        ),
+
+        labelLarge: GoogleFonts.manrope(
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.ivory,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        toolbarHeight: 76,
+        titleTextStyle: GoogleFonts.manrope(
+          fontSize: 21,
+          fontWeight: FontWeight.w800,
+          color: AppColors.ivory,
+          letterSpacing: -0.6,
+        ),
+      ),
+
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.gold,
+          foregroundColor: AppColors.background,
+          disabledBackgroundColor: AppColors.border,
+          disabledForegroundColor: AppColors.muted,
+          minimumSize: const Size(0, 56),
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 18),
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          textStyle: GoogleFonts.manrope(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.3,
+          ),
+        ),
+      ),
+
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.gold,
+          minimumSize: const Size(0, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+          side: const BorderSide(color: AppColors.gold),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          textStyle: GoogleFonts.manrope(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.champagne,
+          textStyle: GoogleFonts.manrope(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surface,
+        labelStyle: GoogleFonts.manrope(color: AppColors.sage, fontSize: 14),
+        hintStyle: GoogleFonts.manrope(color: AppColors.muted, fontSize: 14),
+        prefixIconColor: AppColors.gold,
+        suffixIconColor: AppColors.sage,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 20,
+        ),
+        border: _inputBorder(AppColors.border),
+        enabledBorder: _inputBorder(AppColors.border),
+        focusedBorder: _inputBorder(AppColors.gold, width: 1.5),
+        errorBorder: _inputBorder(AppColors.error),
+        focusedErrorBorder: _inputBorder(AppColors.error, width: 1.5),
+        disabledBorder: _inputBorder(AppColors.border),
+      ),
+
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: AppColors.surface,
+        indicatorColor: AppColors.elevated,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 76,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => GoogleFonts.manrope(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.gold
+                : AppColors.sage,
+          ),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 23,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.gold
+                : AppColors.sage,
+          ),
+        ),
+      ),
+
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: AppColors.surface,
+        indicatorColor: AppColors.elevated,
+        selectedIconTheme: const IconThemeData(color: AppColors.gold, size: 24),
+        unselectedIconTheme: const IconThemeData(
+          color: AppColors.sage,
+          size: 23,
+        ),
+        selectedLabelTextStyle: GoogleFonts.manrope(
+          color: AppColors.gold,
+          fontWeight: FontWeight.w800,
+        ),
+        unselectedLabelTextStyle: GoogleFonts.manrope(
+          color: AppColors.sage,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.surface,
+        selectedColor: AppColors.elevated,
+        disabledColor: AppColors.border,
+        side: const BorderSide(color: AppColors.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+        labelStyle: GoogleFonts.manrope(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.ivory,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.elevated,
+        contentTextStyle: GoogleFonts.manrope(
+          color: AppColors.ivory,
+          fontWeight: FontWeight.w600,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+
+      dividerColor: AppColors.border,
+
+      dividerTheme: const DividerThemeData(
+        color: AppColors.border,
+        thickness: 1,
+      ),
+
+      iconTheme: const IconThemeData(color: AppColors.sage),
+
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.gold,
+      ),
+
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: AppColors.elevated,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        textStyle: GoogleFonts.manrope(color: AppColors.ivory, fontSize: 12),
+      ),
+    );
+  }
+
+  static OutlineInputBorder _inputBorder(Color color, {double width = 1}) {
+    return OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: color, width: width),
+    );
+  }
+}
+
+========== lib\shared\widgets\premium_navigation.dart ==========
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/app_theme.dart';
+
+class PremiumNavItem {
+  final String label;
+  final IconData icon;
+  final IconData? selectedIcon;
+
+  const PremiumNavItem({
+    required this.label,
+    required this.icon,
+    this.selectedIcon,
+  });
+}
+
+class PremiumNavigation extends StatelessWidget {
+  final List<PremiumNavItem> items;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  const PremiumNavigation({
+    super.key,
+    required this.items,
+    required this.selectedIndex,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: Row(
+              children: List.generate(
+                items.length,
+                (index) => Expanded(child: _destination(index)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _destination(int index) {
+    final item = items[index];
+    final selected = index == selectedIndex;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => onChanged(index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.elevated : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  selected ? item.selectedIcon ?? item.icon : item.icon,
+                  color: selected ? AppColors.gold : AppColors.sage,
+                  size: 23,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                  color: selected ? AppColors.gold : AppColors.sage,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class PremiumSidebar extends StatelessWidget {
+  final String portal;
+  final String userName;
+  final List<PremiumNavItem> items;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+  final VoidCallback onLogout;
+
+  const PremiumSidebar({
+    super.key,
+    required this.portal,
+    required this.userName,
+    required this.items,
+    required this.selectedIndex,
+    required this.onChanged,
+    required this.onLogout,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      child: SizedBox(
+        width: 260,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'VRent.',
+                    style: AppTheme.editorial(
+                      fontSize: 40,
+                      color: AppColors.gold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(portal.toUpperCase(), style: AppTheme.eyebrow()),
+                ],
+              ),
+            ),
+
+            const Divider(),
+
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      'WORKSPACE',
+                      style: AppTheme.eyebrow(color: AppColors.muted),
+                    ),
+                  ),
+
+                  ...List.generate(items.length, (index) => _item(index)),
+                ],
+              ),
+            ),
+
+            const Divider(),
+
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const CircleAvatar(
+                        radius: 22,
+                        backgroundColor: AppColors.elevated,
+                        child: Icon(
+                          Icons.person_outline,
+                          color: AppColors.gold,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          userName,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: onLogout,
+                      icon: const Icon(Icons.logout),
+                      label: const Text('Sign out'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _item(int index) {
+    final item = items[index];
+    final selected = selectedIndex == index;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: selected ? AppColors.elevated : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          onTap: () => onChanged(index),
+          selected: selected,
+          selectedColor: AppColors.gold,
+          leading: Icon(
+            selected ? item.selectedIcon ?? item.icon : item.icon,
+            color: selected ? AppColors.gold : AppColors.sage,
+          ),
+          title: Text(
+            item.label,
+            style: TextStyle(
+              color: selected ? AppColors.gold : AppColors.sage,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          trailing: selected
+              ? const Icon(Icons.chevron_right, color: AppColors.gold, size: 18)
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+========== firestore.rules ==========
+FILE NOT FOUND

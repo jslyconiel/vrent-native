@@ -1,0 +1,1501 @@
+import 'package:vrent/features/maps/config/service_area_config.dart';
+import 'package:vrent/features/maps/data/oroquieta_barangays.dart';
+import 'package:vrent/features/maps/services/property_location_policy.dart';
+import 'package:vrent/features/maps/widgets/oroquieta_barangay_field.dart';
+import 'package:vrent/features/maps/widgets/service_area_panel.dart';
+import 'package:vrent/features/maps/widgets/location_verification_status.dart';
+
+import 'package:vrent/features/maps/models/geo_point.dart';
+import 'package:vrent/features/maps/widgets/property_location_field.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/security/rbac.dart';
+import '../../models/app_user.dart';
+import '../../models/room.dart';
+import '../../repositories/owner_repository.dart';
+
+import '../../shared/widgets/premium_background.dart';
+import '../../shared/widgets/premium_button.dart';
+import '../../shared/widgets/glass_panel.dart';
+import '../../shared/widgets/premium_loading.dart';
+
+class PropertyFormScreen extends StatefulWidget {
+  final AppUser user;
+  final Room? room;
+
+  const PropertyFormScreen({super.key, required this.user, this.room});
+
+  @override
+  State<PropertyFormScreen> createState() => _PropertyFormScreenState();
+}
+
+class _PropertyFormScreenState extends State<PropertyFormScreen> {
+  final _repository = OwnerRepository();
+
+  final _locationPolicy = const PropertyLocationPolicy();
+
+  String? _barangayError;
+
+  final _formKeys = List.generate(5, (_) => GlobalKey<FormState>());
+
+  final _scrollController = ScrollController();
+
+  late final TextEditingController _title;
+  late final TextEditingController _location;
+  late final TextEditingController _city;
+  late final TextEditingController _barangay;
+  late final TextEditingController _school;
+  late final TextEditingController _landmark;
+  late final TextEditingController _price;
+  late final TextEditingController _totalSlots;
+  late final TextEditingController _availableSlots;
+  late final TextEditingController _description;
+  late final TextEditingController _customAmenity;
+  late final TextEditingController _rules;
+  late final TextEditingController _imageUrl;
+  late final TextEditingController _videoUrl;
+  late final TextEditingController _availableFrom;
+  late final TextEditingController _minimumStay;
+
+  late String _type;
+  late String _gender;
+  late String _utilities;
+
+  final Set<String> _selectedAmenities = {};
+
+  int _step = 0;
+  bool _saving = false;
+  String _previewUrl = '';
+
+  bool get _editing => widget.room != null;
+
+  bool get _canManage =>
+      RBAC.hasPermission(widget.user, Permission.manageProperties);
+
+  static const _types = [
+    'Shared Room',
+    'Studio',
+    'Dormitory Bed',
+    'Private Room',
+  ];
+
+  static const _genderOptions = ['Mixed', 'Male Only', 'Female Only'];
+
+  static const _utilityOptions = [
+    'Included',
+    'Submetered',
+    'Water Included',
+    'Electricity Included',
+    'Not Included',
+  ];
+
+  static const _amenityOptions = [
+    'Wi-Fi',
+    'Air Conditioning',
+    'Electric Fan',
+    'Private Bathroom',
+    'Shared Bathroom',
+    'Kitchen',
+    'Refrigerator',
+    'Study Area',
+    'Laundry Area',
+    'Parking',
+    'CCTV',
+    'Security',
+    'Furnished',
+    'Bed',
+    'Cabinet',
+    'Water Supply',
+    'Balcony',
+    'Common Area',
+  ];
+
+  static const _stepTitles = [
+    'Property information',
+    'Location details',
+    'Pricing & availability',
+    'Amenities & policies',
+    'Property media',
+  ];
+
+  static const _stepDescriptions = [
+    'Introduce your property to future renters.',
+    'Help renters understand the location.',
+    'Configure your rental terms and capacity.',
+    'Describe the living experience.',
+    'Showcase your property and review your listing.',
+  ];
+
+  static const _stepIcons = [
+    Icons.apartment_outlined,
+    Icons.location_on_outlined,
+    Icons.payments_outlined,
+    Icons.checklist_rounded,
+    Icons.image_outlined,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+
+    final room = widget.room;
+
+    _title = TextEditingController(text: room?.title ?? '');
+
+    _location = TextEditingController(text: room?.location ?? '');
+
+    _city = TextEditingController(text: room?.city ?? ServiceAreaConfig.city);
+
+    _barangay = TextEditingController(
+      text: OroquietaBarangays.canonicalName(room?.barangay ?? '') ?? '',
+    );
+
+    _school = TextEditingController(text: room?.nearSchool ?? '');
+
+    _landmark = TextEditingController(text: room?.landmark ?? '');
+
+    _price = TextEditingController(text: room?.price.toString() ?? '');
+
+    _totalSlots = TextEditingController(
+      text: room?.totalSlots.toString() ?? '1',
+    );
+
+    _availableSlots = TextEditingController(
+      text: room?.slotsAvailable.toString() ?? '1',
+    );
+
+    _description = TextEditingController(text: room?.description ?? '');
+
+    _customAmenity = TextEditingController();
+
+    _rules = TextEditingController(text: room?.rules.join('\n') ?? '');
+
+    _imageUrl = TextEditingController(text: room?.imageUrl ?? '');
+
+    _videoUrl = TextEditingController(text: room?.videoUrl ?? '');
+
+    _availableFrom = TextEditingController(text: room?.availableFrom ?? '');
+
+    _minimumStay = TextEditingController(
+      text: room?.minimumStayMonths.toString() ?? '1',
+    );
+
+    _type = _types.contains(room?.type) ? room!.type : 'Private Room';
+
+    _gender = _genderOptions.contains(room?.genderPolicy)
+        ? room!.genderPolicy
+        : 'Mixed';
+
+    _utilities = _utilityOptions.contains(room?.utilitiesIncluded)
+        ? room!.utilitiesIncluded
+        : 'Submetered';
+
+    _selectedAmenities.addAll(room?.amenities ?? []);
+
+    _previewUrl = _imageUrl.text.trim();
+
+    if (!_editing) {
+      _totalSlots.addListener(_syncInitialAvailability);
+      _syncInitialAvailability();
+    }
+  }
+
+  void _syncInitialAvailability() {
+    if (_editing) return;
+
+    final capacity = int.tryParse(_totalSlots.text.trim());
+
+    final value = capacity != null && capacity >= 1 && capacity <= 10000
+        ? capacity.toString()
+        : '';
+
+    if (_availableSlots.text != value) {
+      _availableSlots.text = value;
+    }
+  }
+
+  @override
+  void dispose() {
+    _totalSlots.removeListener(_syncInitialAvailability);
+
+    for (final controller in [
+      _title,
+      _location,
+      _city,
+      _barangay,
+      _school,
+      _landmark,
+      _price,
+      _totalSlots,
+      _availableSlots,
+      _description,
+      _customAmenity,
+      _rules,
+      _imageUrl,
+      _videoUrl,
+      _availableFrom,
+      _minimumStay,
+    ]) {
+      controller.dispose();
+    }
+
+    _scrollController.dispose();
+
+    super.dispose();
+  }
+
+  void _message(String text) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  List<String> _splitRules() {
+    return _rules.text
+        .split('\n')
+        .map((rule) => rule.trim())
+        .where((rule) => rule.isNotEmpty)
+        .toSet()
+        .toList();
+  }
+
+  String? _required(String? value, {int maximum = 300}) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) {
+      return 'This field is required';
+    }
+
+    if (text.length > maximum) {
+      return 'Maximum $maximum characters';
+    }
+
+    return null;
+  }
+
+  String? _integer(String? value, {int minimum = 0, int maximum = 10000}) {
+    final number = int.tryParse(value?.trim() ?? '');
+
+    if (number == null || number < minimum || number > maximum) {
+      return 'Enter a whole number from '
+          '$minimum to $maximum';
+    }
+
+    return null;
+  }
+
+  String? _validPrice(String? value) {
+    final price = double.tryParse(value?.trim() ?? '');
+
+    if (price == null || !price.isFinite || price <= 0 || price > 1000000) {
+      return 'Enter a valid monthly rent';
+    }
+
+    return null;
+  }
+
+  String? _validUrl(String? value) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) return null;
+
+    final uri = Uri.tryParse(text);
+
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        text.length > 2000) {
+      return 'Enter a valid HTTPS URL';
+    }
+
+    return null;
+  }
+
+  String? _validDate(String? value) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) return null;
+
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text)) {
+      return 'Use YYYY-MM-DD';
+    }
+
+    final date = DateTime.tryParse(text);
+
+    if (date == null || DateFormat('yyyy-MM-dd').format(date) != text) {
+      return 'Enter a valid calendar date';
+    }
+
+    return null;
+  }
+
+  bool _validateStep(int step) {
+    final valid = _formKeys[step].currentState?.validate() ?? false;
+
+    if (!valid) return false;
+
+    if (step == 1) {
+      final barangayError = OroquietaBarangays.isValid(_barangay.text)
+          ? null
+          : 'Select a valid Oroquieta City barangay.';
+
+      setState(() {
+        _barangayError = barangayError;
+      });
+
+      final addressError = _locationPolicy.validateAddress(
+        city: _city.text,
+        barangay: _barangay.text,
+        street: _location.text,
+      );
+
+      if (addressError != null) {
+        _message(addressError);
+        return false;
+      }
+    }
+
+    if (step == 2) {
+      final total = int.tryParse(_totalSlots.text.trim());
+      final available = int.tryParse(_availableSlots.text.trim());
+
+      if (total == null || available == null || available > total) {
+        _message('Available spaces cannot exceed total capacity.');
+        return false;
+      }
+    }
+
+    if (step == 3) {
+      if (_selectedAmenities.length > 100) {
+        _message('A maximum of 100 amenities is allowed.');
+        return false;
+      }
+
+      if (_splitRules().length > 100) {
+        _message('A maximum of 100 house rules is allowed.');
+        return false;
+      }
+
+      if (_customAmenity.text.trim().isNotEmpty) {
+        _message('Add or clear your custom amenity before continuing.');
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  void _next() {
+    if (_saving || !_validateStep(_step)) return;
+
+    if (_step < 4) {
+      FocusScope.of(context).unfocus();
+
+      setState(() => _step++);
+
+      _scrollToTop();
+    } else {
+      _save();
+    }
+  }
+
+  void _previous() {
+    if (_saving || _step == 0) return;
+
+    FocusScope.of(context).unfocus();
+
+    setState(() => _step--);
+
+    _scrollToTop();
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+
+    final firstDate = DateTime(1900);
+    final lastDate = DateTime(now.year + 10, 12, 31);
+
+    var initial = DateTime.tryParse(_availableFrom.text.trim()) ?? now;
+
+    if (initial.isBefore(firstDate) || initial.isAfter(lastDate)) {
+      initial = now;
+    }
+
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+
+    if (!mounted || selected == null) return;
+
+    setState(() {
+      _availableFrom.text = DateFormat('yyyy-MM-dd').format(selected);
+    });
+  }
+
+  void _addAmenity() {
+    final value = _customAmenity.text.trim();
+
+    if (value.isEmpty) return;
+
+    if (value.length > 100) {
+      _message('Amenity names must be 100 characters or fewer.');
+      return;
+    }
+
+    if (_selectedAmenities.length >= 100) {
+      _message('A maximum of 100 amenities is allowed.');
+      return;
+    }
+
+    final exists = _selectedAmenities.any(
+      (item) => item.toLowerCase() == value.toLowerCase(),
+    );
+
+    if (exists) {
+      _customAmenity.clear();
+      _message('This amenity is already selected.');
+      return;
+    }
+
+    setState(() {
+      _selectedAmenities.add(value);
+      _customAmenity.clear();
+    });
+  }
+
+  void _updatePreview() {
+    final value = _imageUrl.text.trim();
+
+    final error = _validUrl(value);
+
+    if (error != null) {
+      _message(error);
+      return;
+    }
+
+    setState(() => _previewUrl = value);
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+
+    if (!_canManage) {
+      _message('Verified owner account required.');
+      return;
+    }
+
+    // Every form stays mounted in the IndexedStack.
+    // Validate all five stages before writing to Firestore.
+    for (var index = 0; index < 5; index++) {
+      if (!_validateStep(index)) {
+        setState(() => _step = index);
+        _scrollToTop();
+        return;
+      }
+    }
+
+    if (widget.room?.isPublished == true) {
+      final publicationError = _locationPolicy.validatePublication(
+        city: _city.text,
+        barangay: _barangay.text,
+        street: _location.text,
+        point: _propertyLocation,
+      );
+
+      if (publicationError != null) {
+        _message(publicationError);
+
+        setState(() => _step = 1);
+
+        _scrollToTop();
+
+        return;
+      }
+    }
+
+    final total = int.parse(_totalSlots.text.trim());
+
+    final available = int.parse(_availableSlots.text.trim());
+
+    setState(() => _saving = true);
+
+    try {
+      final previous = widget.room;
+
+      final room = Room(
+        id: previous?.id ?? '',
+        title: _title.text.trim(),
+        type: _type,
+        location: _location.text.trim(),
+        city: _locationPolicy.normalizeCity(_city.text),
+        barangay: _locationPolicy.normalizeBarangay(_barangay.text),
+        nearSchool: _school.text.trim(),
+        landmark: _landmark.text.trim(),
+        distanceKm: previous?.distanceKm ?? 0,
+        walkingMinutes: previous?.walkingMinutes ?? 0,
+        genderPolicy: _gender,
+        utilitiesIncluded: _utilities,
+        price: double.parse(_price.text.trim()),
+        amenities: _selectedAmenities.toList(),
+        tags: previous?.tags ?? [],
+        slotsAvailable: available,
+        totalSlots: total,
+        availableFrom: _availableFrom.text.trim(),
+        minimumStayMonths: int.parse(_minimumStay.text.trim()),
+        ownerId: widget.user.uid,
+        ownerName: widget.user.fullName,
+        ownerVerified: widget.user.isVerified,
+        description: _description.text.trim(),
+        rules: _splitRules(),
+        imageUrl: _imageUrl.text.trim(),
+        videoUrl: _videoUrl.text.trim(),
+        latitude: _propertyLocation?.latitude ?? 0,
+        longitude: _propertyLocation?.longitude ?? 0,
+        isPublished: previous?.isPublished ?? false,
+      );
+
+      await _repository.saveProperty(room: room, editing: _editing);
+
+      if (!mounted) return;
+
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      _message(
+        'Unable to save the property. '
+        'Check your connection and permissions.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !_saving,
+          title: Text(_editing ? 'Edit property' : 'Create listing'),
+        ),
+
+        body: PremiumBackground(
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(20),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 850),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _header(),
+
+                            const SizedBox(height: 26),
+
+                            _progress(),
+
+                            const SizedBox(height: 26),
+
+                            IndexedStack(
+                              index: _step,
+                              children: [
+                                _stage(0, _propertyInformation()),
+                                _stage(1, _locationInformation()),
+                                _stage(2, _pricingInformation()),
+                                _stage(3, _amenitiesInformation()),
+                                _stage(4, _mediaInformation()),
+                              ],
+                            ),
+
+                            const SizedBox(height: 30),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                _bottomActions(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _editing ? 'REFINE YOUR LISTING' : 'CREATE YOUR LISTING',
+          style: AppTheme.eyebrow(),
+        ),
+
+        const SizedBox(height: 12),
+
+        Text(
+          _editing ? 'Make it even better.' : 'A space worth sharing.',
+          style: AppTheme.editorial(fontSize: 38),
+        ),
+
+        const SizedBox(height: 12),
+
+        Text(
+          _editing
+              ? 'Update your existing property information.'
+              : 'Create a property listing in five simple stages.',
+          style: const TextStyle(color: AppColors.sage, height: 1.6),
+        ),
+      ],
+    );
+  }
+
+  Widget _progress() {
+    return GlassPanel(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'STEP ${_step + 1} OF 5',
+                  style: AppTheme.eyebrow(),
+                ),
+              ),
+
+              Text(
+                '${((_step + 1) / 5 * 100).round()}%',
+                style: const TextStyle(
+                  color: AppColors.champagne,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          Row(
+            children: List.generate(5, (index) {
+              final active = index == _step;
+              final completed = index < _step;
+
+              return Expanded(
+                child: Column(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: active || completed
+                            ? AppColors.gold
+                            : AppColors.elevated,
+                      ),
+                      child: Center(
+                        child: completed
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: AppColors.background,
+                                size: 20,
+                              )
+                            : Text(
+                                '${index + 1}',
+                                style: TextStyle(
+                                  color: active
+                                      ? AppColors.background
+                                      : AppColors.sage,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Icon(
+                      _stepIcons[index],
+                      color: active ? AppColors.gold : AppColors.sage,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+
+          const SizedBox(height: 20),
+
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: (_step + 1) / 5,
+              minHeight: 6,
+              color: AppColors.gold,
+              backgroundColor: AppColors.elevated,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stage(int index, List<Widget> children) {
+    return Form(
+      key: _formKeys[index],
+      child: GlassPanel(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(_stepIcons[index], color: AppColors.gold, size: 38),
+
+            const SizedBox(height: 16),
+
+            Text(_stepTitles[index], style: AppTheme.editorial(fontSize: 29)),
+
+            const SizedBox(height: 10),
+
+            Text(
+              _stepDescriptions[index],
+              style: const TextStyle(color: AppColors.sage, height: 1.6),
+            ),
+
+            const SizedBox(height: 26),
+
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? hint,
+    IconData? icon,
+    String? Function(String?)? validator,
+    TextInputType? keyboardType,
+    int lines = 1,
+    int? maxLength,
+    bool readOnly = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: TextFormField(
+        controller: controller,
+        enabled: !_saving,
+        readOnly: readOnly,
+        validator: validator,
+        keyboardType: keyboardType,
+        maxLines: lines,
+        maxLength: maxLength,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          prefixIcon: icon == null ? null : Icon(icon),
+          alignLabelWithHint: lines > 1,
+        ),
+      ),
+    );
+  }
+
+  Widget _dropdown(
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String> onChanged,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: DropdownButtonFormField<String>(
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: options.map((option) {
+          return DropdownMenuItem(value: option, child: Text(option));
+        }).toList(),
+        onChanged: _saving
+            ? null
+            : (value) {
+                if (value != null) {
+                  onChanged(value);
+                }
+              },
+      ),
+    );
+  }
+
+  List<Widget> _propertyInformation() {
+    return [
+      _field(
+        _title,
+        'Property name',
+        hint: 'e.g. Emerald Residence',
+        icon: Icons.apartment_outlined,
+        validator: (value) => _required(value, maximum: 150),
+        maxLength: 150,
+      ),
+
+      _dropdown('Property type', _type, _types, (value) {
+        setState(() => _type = value);
+      }),
+
+      _field(
+        _description,
+        'Property description',
+        hint: 'Describe the property and living experience.',
+        lines: 6,
+        maxLength: 10000,
+        validator: (value) => _required(value, maximum: 10000),
+      ),
+    ];
+  }
+
+  GeoPoint? _selectedPropertyLocation;
+
+  bool _propertyLocationChanged = false;
+
+  GeoPoint? get _propertyLocation {
+    if (_propertyLocationChanged) {
+      return _selectedPropertyLocation;
+    }
+
+    final room = widget.room;
+
+    if (room == null) return null;
+
+    final point = GeoPoint(latitude: room.latitude, longitude: room.longitude);
+
+    return point.hasLocation ? point : null;
+  }
+
+  void _updatePropertyLocation(GeoPoint? point) {
+    if (_saving) return;
+
+    if (point != null && !point.hasLocation) {
+      _message('Invalid property coordinates.');
+      return;
+    }
+
+    setState(() {
+      _propertyLocationChanged = true;
+      _selectedPropertyLocation = point;
+    });
+  }
+
+  List<Widget> _locationInformation() {
+    final unsupportedExistingCity = !ServiceAreaConfig.isSupportedCity(
+      _city.text,
+    );
+
+    return [
+      const ServiceAreaPanel(),
+
+      const SizedBox(height: 22),
+
+      if (unsupportedExistingCity) ...[
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.elevated,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE57373)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Unsupported existing city',
+                style: TextStyle(
+                  color: Color(0xFFE57373),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Text(
+                'Current city: ${_city.text}',
+                style: const TextStyle(color: AppColors.sage),
+              ),
+
+              const SizedBox(height: 8),
+
+              const Text(
+                'Only correct this address if the property '
+                'is physically located within Oroquieta City.',
+                style: TextStyle(color: AppColors.sage, height: 1.5),
+              ),
+
+              const SizedBox(height: 12),
+
+              PremiumButton(
+                label: 'Correct property city',
+                outlined: true,
+                onPressed: _saving || !_canManage
+                    ? null
+                    : () {
+                        setState(() {
+                          _city.text = ServiceAreaConfig.city;
+                          _barangay.clear();
+                          _location.clear();
+                          _propertyLocationChanged = true;
+                          _selectedPropertyLocation = null;
+                        });
+                      },
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 20),
+      ],
+
+      OroquietaBarangayField(
+        value: _barangay.text,
+        enabled: !_saving && _canManage && !unsupportedExistingCity,
+        errorText: _barangayError,
+        onChanged: (value) {
+          if (_saving || !_canManage) return;
+
+          setState(() {
+            _barangay.text = value;
+            _barangayError = null;
+          });
+        },
+      ),
+
+      const SizedBox(height: 20),
+
+      _field(
+        _location,
+        'Complete property address',
+        hint: 'Street, house number, or purok',
+        icon: Icons.home_outlined,
+        lines: 2,
+        maxLength: 250,
+        validator: (value) => _required(value, maximum: 250),
+      ),
+
+      _field(
+        _school,
+        'Nearby school in Oroquieta City',
+        icon: Icons.school_outlined,
+      ),
+
+      _field(
+        _landmark,
+        'Nearby landmark in Oroquieta City',
+        icon: Icons.flag_outlined,
+      ),
+
+      PropertyLocationField(
+        value: _propertyLocation,
+        enabled: !_saving && _canManage && !unsupportedExistingCity,
+        requiredLocation: false,
+        onChanged: _updatePropertyLocation,
+      ),
+
+      const SizedBox(height: 16),
+
+      LocationVerificationStatus(point: _propertyLocation),
+
+      const SizedBox(height: 14),
+
+      const Text(
+        'You may save an unverified property as a draft. '
+        'Publication requires a verified location '
+        'within Oroquieta City.',
+        style: TextStyle(color: AppColors.sage, fontSize: 12, height: 1.6),
+      ),
+    ];
+  }
+
+  List<Widget> _pricingInformation() {
+    return [
+      _field(
+        _price,
+        'Monthly rent (PHP)',
+        hint: '3500',
+        icon: Icons.payments_outlined,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        validator: _validPrice,
+      ),
+
+      _field(
+        _totalSlots,
+        'Total capacity',
+        icon: Icons.groups_outlined,
+        keyboardType: TextInputType.number,
+        validator: (value) => _integer(value, minimum: 1),
+        readOnly: _editing,
+      ),
+
+      _field(
+        _availableSlots,
+        'Available spaces',
+        icon: Icons.meeting_room_outlined,
+        keyboardType: TextInputType.number,
+        readOnly: true,
+        validator: (value) {
+          final error = _integer(value);
+
+          if (error != null) return error;
+
+          final total = int.tryParse(_totalSlots.text.trim());
+
+          final available = int.tryParse(value?.trim() ?? '');
+
+          if (total != null && available != null && available > total) {
+            return 'Cannot exceed total capacity';
+          }
+
+          return null;
+        },
+      ),
+
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.elevated,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.lock_outline, color: AppColors.gold, size: 22),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              child: Text(
+                _editing
+                    ? 'Capacity and availability are protected '
+                          'by the booking system.'
+                    : 'New properties start with all spaces '
+                          'available. Approved bookings will '
+                          'automatically update availability.',
+                style: const TextStyle(
+                  color: AppColors.sage,
+                  fontSize: 12,
+                  height: 1.6,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+
+      const SizedBox(height: 20),
+
+      _field(
+        _minimumStay,
+        'Minimum stay (months)',
+        icon: Icons.calendar_month_outlined,
+        keyboardType: TextInputType.number,
+        validator: (value) => _integer(value, minimum: 1, maximum: 120),
+      ),
+
+      TextFormField(
+        controller: _availableFrom,
+        enabled: !_saving,
+        validator: _validDate,
+        decoration: InputDecoration(
+          labelText: 'Available from (optional)',
+          hintText: 'YYYY-MM-DD',
+          prefixIcon: const Icon(Icons.calendar_today_outlined),
+          suffixIcon: IconButton(
+            tooltip: 'Select date',
+            onPressed: _saving ? null : _pickDate,
+            icon: const Icon(Icons.date_range_rounded),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _amenitiesInformation() {
+    final amenities = {..._amenityOptions, ..._selectedAmenities}.toList();
+
+    return [
+      _dropdown('Gender policy', _gender, _genderOptions, (value) {
+        setState(() => _gender = value);
+      }),
+
+      _dropdown('Utilities', _utilities, _utilityOptions, (value) {
+        setState(() => _utilities = value);
+      }),
+
+      Text('Property amenities', style: AppTheme.editorial(fontSize: 24)),
+
+      const SizedBox(height: 8),
+
+      Text(
+        '${_selectedAmenities.length} selected',
+        style: const TextStyle(color: AppColors.sage, fontSize: 12),
+      ),
+
+      const SizedBox(height: 18),
+
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: amenities.map((amenity) {
+          final selected = _selectedAmenities.contains(amenity);
+
+          return FilterChip(
+            label: Text(amenity),
+            selected: selected,
+            selectedColor: AppColors.gold,
+            checkmarkColor: AppColors.background,
+            labelStyle: TextStyle(
+              color: selected ? AppColors.background : AppColors.ivory,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+            onSelected: _saving
+                ? null
+                : (value) {
+                    if (value && _selectedAmenities.length >= 100) {
+                      _message('Amenity limit reached.');
+                      return;
+                    }
+
+                    setState(() {
+                      if (value) {
+                        _selectedAmenities.add(amenity);
+                      } else {
+                        _selectedAmenities.remove(amenity);
+                      }
+                    });
+                  },
+          );
+        }).toList(),
+      ),
+
+      const SizedBox(height: 24),
+
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _customAmenity,
+              enabled: !_saving,
+              decoration: const InputDecoration(labelText: 'Custom amenity'),
+              onSubmitted: (_) => _addAmenity(),
+            ),
+          ),
+
+          const SizedBox(width: 10),
+
+          Material(
+            color: AppColors.gold,
+            borderRadius: BorderRadius.circular(16),
+            child: IconButton(
+              tooltip: 'Add custom amenity',
+              onPressed: _saving ? null : _addAmenity,
+              icon: const Icon(Icons.add_rounded, color: AppColors.background),
+            ),
+          ),
+        ],
+      ),
+
+      const SizedBox(height: 28),
+
+      Text('House rules', style: AppTheme.editorial(fontSize: 24)),
+
+      const SizedBox(height: 14),
+
+      _field(
+        _rules,
+        'Enter one rule per line',
+        hint: 'No smoking\nRespect quiet hours\nKeep shared areas clean',
+        lines: 5,
+        validator: (_) {
+          if (_splitRules().length > 100) {
+            return 'Maximum 100 house rules';
+          }
+
+          return null;
+        },
+      ),
+    ];
+  }
+
+  List<Widget> _mediaInformation() {
+    return [
+      _imagePreview(),
+
+      const SizedBox(height: 20),
+
+      _field(
+        _imageUrl,
+        'Property image URL',
+        hint: 'https://...',
+        icon: Icons.image_outlined,
+        keyboardType: TextInputType.url,
+        validator: _validUrl,
+      ),
+
+      PremiumButton(
+        label: 'Preview photograph',
+        icon: Icons.visibility_outlined,
+        outlined: true,
+        onPressed: _saving ? null : _updatePreview,
+      ),
+
+      const SizedBox(height: 24),
+
+      _field(
+        _videoUrl,
+        'Property video URL',
+        hint: 'https://...',
+        icon: Icons.video_library_outlined,
+        keyboardType: TextInputType.url,
+        validator: _validUrl,
+      ),
+
+      const Text(
+        'Direct photo and video uploads will be '
+        'implemented in the media storage phase.',
+        style: TextStyle(color: AppColors.sage, fontSize: 12, height: 1.6),
+      ),
+
+      const SizedBox(height: 30),
+
+      const Divider(),
+
+      const SizedBox(height: 24),
+
+      _review(),
+    ];
+  }
+
+  Widget _imagePreview() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: AspectRatio(
+        aspectRatio: 1.65,
+        child: _previewUrl.isEmpty || _validUrl(_previewUrl) != null
+            ? _mediaPlaceholder()
+            : CachedNetworkImage(
+                imageUrl: _previewUrl,
+                fit: BoxFit.cover,
+                placeholder: (_, _) {
+                  return const PremiumSkeleton(height: 240, radius: 0);
+                },
+                errorWidget: (_, _, _) {
+                  return _mediaPlaceholder(failed: true);
+                },
+              ),
+      ),
+    );
+  }
+
+  Widget _mediaPlaceholder({bool failed = false}) {
+    return Container(
+      decoration: const BoxDecoration(gradient: AppColors.emeraldGradient),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            failed
+                ? Icons.broken_image_outlined
+                : Icons.add_photo_alternate_outlined,
+            color: AppColors.gold,
+            size: 56,
+          ),
+
+          const SizedBox(height: 14),
+
+          Text(
+            failed
+                ? 'Unable to load photograph'
+                : 'Property photograph preview',
+            style: const TextStyle(color: AppColors.sage, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _review() {
+    final price = double.tryParse(_price.text.trim());
+
+    final formattedPrice = price == null || !price.isFinite
+        ? 'Not specified'
+        : NumberFormat.currency(
+            locale: 'en_PH',
+            symbol: 'â‚±',
+            decimalDigits: 0,
+          ).format(price);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('LISTING SUMMARY', style: AppTheme.eyebrow()),
+
+        const SizedBox(height: 12),
+
+        Text(
+          _title.text.trim().isEmpty ? 'Your property' : _title.text.trim(),
+          style: AppTheme.editorial(fontSize: 30),
+        ),
+
+        const SizedBox(height: 20),
+
+        _reviewRow('Property type', _type),
+
+        _reviewRow('Location', _location.text.trim()),
+
+        _reviewRow('Barangay', _barangay.text.trim()),
+
+        _reviewRow('City', _city.text.trim()),
+
+        _reviewRow('Province', ServiceAreaConfig.province),
+
+        _reviewRow(
+          'Map location',
+          _propertyLocation?.formattedCoordinates ?? 'Not pinned',
+        ),
+
+        _reviewRow('Monthly rent', formattedPrice),
+
+        _reviewRow('Total capacity', _totalSlots.text),
+
+        _reviewRow('Available spaces', _availableSlots.text),
+
+        _reviewRow('Amenities', '${_selectedAmenities.length} selected'),
+
+        _reviewRow(
+          'Listing status',
+          widget.room?.isPublished == true ? 'Published' : 'Draft',
+        ),
+
+        const SizedBox(height: 20),
+
+        Text(
+          _editing
+              ? 'Your existing publication status will be preserved.'
+              : 'Your new property will be saved as a draft. '
+                    'You can publish it from property management.',
+          style: const TextStyle(
+            color: AppColors.champagne,
+            height: 1.7,
+            fontSize: 13,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _reviewRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: AppColors.sage, fontSize: 13),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Text(
+              value.isEmpty ? 'Not specified' : value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                color: AppColors.ivory,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bottomActions() {
+    return Material(
+      color: AppColors.surface,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 850),
+              child: Row(
+                children: [
+                  if (_step > 0) ...[
+                    Expanded(
+                      child: PremiumButton(
+                        label: 'Previous',
+                        outlined: true,
+                        icon: Icons.arrow_back_rounded,
+                        onPressed: _saving ? null : _previous,
+                      ),
+                    ),
+
+                    const SizedBox(width: 12),
+                  ],
+
+                  Expanded(
+                    flex: 2,
+                    child: PremiumButton(
+                      label: _step == 4
+                          ? (_editing ? 'Save changes' : 'Create draft')
+                          : 'Continue',
+                      icon: _step == 4
+                          ? Icons.save_outlined
+                          : Icons.arrow_forward_rounded,
+                      loading: _saving,
+                      onPressed: _saving || !_canManage ? null : _next,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

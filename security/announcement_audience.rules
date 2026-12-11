@@ -1,0 +1,106 @@
+function announcementRecipientPath(announcementId) {
+  return /databases/$(database)/documents/announcements/$(announcementId)/recipients/$(request.auth.uid);
+}
+
+function announcementHasRecipientAccess(announcementId) {
+  return announcementActiveUser()
+    && exists(announcementRecipientPath(announcementId))
+    && get(
+      announcementRecipientPath(announcementId)
+    ).data.recipientId == request.auth.uid
+    && get(
+      announcementRecipientPath(announcementId)
+    ).data.announcementId == announcementId
+    && get(
+      announcementRecipientPath(announcementId)
+    ).data.active == true;
+}
+
+function announcementIsCurrentlyPublished(data) {
+  return data.status == 'published'
+    && data.publishedAt is timestamp
+    && data.publishedAt <= request.time
+    && (
+      data.expiresAt == null
+      || (
+        data.expiresAt is timestamp
+        && data.expiresAt > request.time
+      )
+    );
+}
+
+function announcementMatchesSystemAudience(data) {
+  return announcementActiveUser()
+    && data.authorRole in ['admin', 'superAdmin']
+    && data.propertyId == ''
+    && data.propertyTitle == ''
+    && (
+      data.audience == 'allUsers'
+      || (
+        data.audience == 'allRenters'
+        && get(announcementUserPath()).data.role == 'renter'
+      )
+      || (
+        data.audience == 'allOwners'
+        && get(announcementUserPath()).data.role == 'owner'
+      )
+    );
+}
+
+function announcementMatchesPropertyAudience(
+  announcementId,
+  data
+) {
+  return announcementActiveUser()
+    && data.authorRole == 'owner'
+    && data.audience == 'propertyTenants'
+    && get(announcementUserPath()).data.role == 'renter'
+    && announcementValidPropertyId(data.propertyId)
+    && announcementHasRecipientAccess(announcementId);
+}
+
+function announcementCanReadPublished(
+  announcementId,
+  data
+) {
+  return announcementActiveUser()
+    && announcementIsCurrentlyPublished(data)
+    && (
+      announcementMatchesSystemAudience(data)
+      || announcementMatchesPropertyAudience(
+        announcementId,
+        data
+      )
+    );
+}
+
+function announcementCanReadAsAuthor(data) {
+  return announcementActiveUser()
+    && data.authorId == request.auth.uid
+    && data.authorRole ==
+      get(announcementUserPath()).data.role
+    && (
+      announcementVerifiedOwner()
+      || announcementIsAdmin()
+    );
+}
+
+function announcementCanRead(
+  announcementId,
+  data
+) {
+  return announcementActiveUser()
+    && (
+      announcementIsSuperAdmin()
+      || announcementCanReadAsAuthor(data)
+      || announcementCanReadPublished(
+        announcementId,
+        data
+      )
+    );
+}
+
+function announcementCanListAsAuthor(data) {
+  return announcementCanReadAsAuthor(data)
+    || announcementIsSuperAdmin();
+}

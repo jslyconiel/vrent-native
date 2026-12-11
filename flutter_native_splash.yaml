@@ -1,0 +1,27 @@
+flutter_native_splash:
+
+  color: "#081F19"
+  color_dark: "#081F19"
+
+  image: assets/branding/vrent_splash.png
+  image_dark: assets/branding/vrent_splash.png
+
+  android: true
+  ios: false
+  web: true
+
+  fullscreen: false
+
+  android_gravity: center
+  web_image_mode: center
+
+  android_12:
+
+    color: "#081F19"
+    color_dark: "#081F19"
+
+    image: assets/branding/vrent_splash.png
+    image_dark: assets/branding/vrent_splash.png
+
+    icon_background_color: "#081F19"
+    icon_background_color_dark: "#081F19"

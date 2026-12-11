@@ -1,0 +1,35 @@
+{
+  "functions": [
+    {
+      "source": "notification-functions",
+      "codebase": "vrent-notifications",
+      "runtime": "nodejs22"
+    }
+  ],
+  "firestore": {
+    "rules": "firestore.notifications.candidate.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9196
+    },
+    "firestore": {
+      "port": 8186
+    },
+    "functions": {
+      "port": 5006
+    },
+    "hub": {
+      "port": 4506
+    },
+    "logging": {
+      "port": 4606
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4006
+    },
+    "singleProjectMode": true
+  }
+}

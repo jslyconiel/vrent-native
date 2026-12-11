@@ -1,0 +1,71 @@
+function chatValidReadCounters(before, after) {
+  return chatValidUnreadCounters(after)
+    && (
+      (
+        request.auth.uid == before.renterId
+        && before.renterUnreadCount > 0
+        && after.renterUnreadCount ==
+          before.renterUnreadCount - 1
+        && after.ownerUnreadCount ==
+          before.ownerUnreadCount
+      )
+      ||
+      (
+        request.auth.uid == before.ownerId
+        && before.ownerUnreadCount > 0
+        && after.ownerUnreadCount ==
+          before.ownerUnreadCount - 1
+        && after.renterUnreadCount ==
+          before.renterUnreadCount
+      )
+    );
+}
+
+function chatValidReadTransition(before, after) {
+  return before.senderId != request.auth.uid
+    && before.readAt == null
+    && after.readAt == request.time
+    && after.diff(before).affectedKeys().hasOnly([
+      'readAt'
+    ]);
+}
+
+function chatValidReadUpdate(conversationId) {
+  let before = resource.data;
+  let after = request.resource.data;
+  let messageId = after.lastReadMessageId;
+  let path = chatMessagePath(conversationId, messageId);
+  let oldMessage = get(path).data;
+  let newMessage = getAfter(path).data;
+
+  return chatActiveUser()
+    && chatIsParticipant(before)
+    && chatValidMessageId(messageId)
+    && exists(path)
+    && existsAfter(path)
+    && oldMessage.conversationId == conversationId
+    && oldMessage.senderId in before.participantIds
+    && after.diff(before).affectedKeys().hasOnly([
+      'lastReadMessageId',
+      'renterUnreadCount',
+      'ownerUnreadCount'
+    ])
+    && chatValidReadTransition(oldMessage, newMessage)
+    && chatValidReadCounters(before, after);
+}
+
+function chatCanMarkMessageRead(conversationId, messageId) {
+  let path = chatConversationPath(conversationId);
+  let before = get(path).data;
+  let after = getAfter(path).data;
+
+  return chatCanAccess(conversationId)
+    && resource.data.conversationId == conversationId
+    && resource.data.senderId in before.participantIds
+    && chatValidReadTransition(
+      resource.data,
+      request.resource.data
+    )
+    && after.lastReadMessageId == messageId
+    && chatValidReadCounters(before, after);
+}

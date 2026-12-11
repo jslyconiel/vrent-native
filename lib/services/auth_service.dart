@@ -1,0 +1,105 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../models/app_user.dart';
+
+class AuthService {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  User? get currentUser => _auth.currentUser;
+
+  Stream<User?> get authStateChanges => _auth.userChanges();
+
+  // Register a renter or owner.
+  Future<void> register({
+    required String fullName,
+    required String email,
+    required String password,
+    required UserRole role,
+  }) async {
+    if (role != UserRole.renter && role != UserRole.owner) {
+      throw StateError('Invalid registration role.');
+    }
+
+    final credential = await _auth.createUserWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+
+    final user = credential.user;
+
+    if (user == null) {
+      throw StateError('Registration failed.');
+    }
+
+    final appUser = AppUser(
+      uid: user.uid,
+      fullName: fullName.trim(),
+      email: user.email!,
+      role: role,
+      isVerified: false,
+      isSuspended: false,
+    );
+
+    try {
+      await _db.collection('users').doc(user.uid).set({
+        ...appUser.toMap(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      try {
+        await user.delete();
+      } finally {
+        await _auth.signOut();
+      }
+
+      rethrow;
+    }
+
+    await user.sendEmailVerification();
+  }
+
+  // Login.
+  Future<void> login({required String email, required String password}) async {
+    await _auth.signInWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
+  // Retrieve user profile in real time.
+  Stream<AppUser?> watchProfile(String uid) {
+    return _db.collection('users').doc(uid).snapshots().map((snapshot) {
+      final data = snapshot.data();
+
+      if (data == null) {
+        return null;
+      }
+
+      return AppUser.fromMap(snapshot.id, data);
+    });
+  }
+
+  // Send email verification.
+  Future<void> sendVerificationEmail() async {
+    await _auth.currentUser?.sendEmailVerification();
+  }
+
+  // Refresh verification status.
+  Future<void> refreshUser() async {
+    await _auth.currentUser?.reload();
+    await _auth.currentUser?.getIdToken(true);
+  }
+
+  // Reset password.
+  Future<void> resetPassword(String email) async {
+    await _auth.sendPasswordResetEmail(email: email.trim());
+  }
+
+  // Logout.
+  Future<void> logout() async {
+    await _auth.signOut();
+  }
+}

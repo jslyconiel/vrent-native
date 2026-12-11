@@ -1,0 +1,121 @@
+function chatPropertyPath(propertyId) {
+  return /databases/$(database)/documents/rooms/$(propertyId);
+}
+
+function chatValidPropertyId(propertyId) {
+  return propertyId is string
+    && propertyId.size() > 0
+    && propertyId.size() <= 128
+    && propertyId.matches('[A-Za-z0-9_-]+');
+}
+
+function chatValidName(value) {
+  return value is string
+    && value.size() > 0
+    && value.size() <= 150;
+}
+
+function chatEligibleRenter(uid) {
+  return chatActiveAccount(uid)
+    && get(chatUserPath(uid)).data.role == 'renter';
+}
+
+function chatEligibleOwner(uid) {
+  return chatActiveAccount(uid)
+    && get(chatUserPath(uid)).data.role == 'owner'
+    && get(chatUserPath(uid)).data.isVerified == true;
+}
+
+function chatPropertyMatches(data) {
+  let property = get(chatPropertyPath(data.propertyId)).data;
+
+  return property.ownerId == data.ownerId
+    && property.title == data.propertyTitle
+    && property.city == 'Oroquieta City'
+    && property.isPublished == true
+    && property.get('isRestricted', false) == false;
+}
+
+function chatValidConversationId(conversationId, data) {
+  return conversationId ==
+    data.propertyId + '__' + data.renterId;
+}
+
+function chatValidConversationFields(data) {
+  return data.keys().hasAll([
+      'renterId',
+      'ownerId',
+      'propertyId',
+      'propertyTitle',
+      'renterName',
+      'ownerName',
+      'participantIds',
+      'lastMessage',
+      'lastMessageId',
+      'lastReadMessageId',
+      'lastSenderId',
+      'renterUnreadCount',
+      'ownerUnreadCount',
+      'createdAt',
+      'updatedAt'
+    ])
+    && data.keys().hasOnly([
+      'renterId',
+      'ownerId',
+      'propertyId',
+      'propertyTitle',
+      'renterName',
+      'ownerName',
+      'participantIds',
+      'lastMessage',
+      'lastMessageId',
+      'lastReadMessageId',
+      'lastSenderId',
+      'renterUnreadCount',
+      'ownerUnreadCount',
+      'createdAt',
+      'updatedAt'
+    ]);
+}
+
+function chatValidInitialState(data) {
+  return data.lastMessage == ''
+    && data.lastMessageId == ''
+    && data.lastReadMessageId == ''
+    && data.lastSenderId == ''
+    && data.renterUnreadCount is int
+    && data.ownerUnreadCount is int
+    && data.renterUnreadCount == 0
+    && data.ownerUnreadCount == 0
+    && data.createdAt == request.time
+    && data.updatedAt == request.time;
+}
+
+function chatValidConversationNames(data) {
+  return chatValidName(data.renterName)
+    && chatValidName(data.ownerName)
+    && chatValidName(data.propertyTitle)
+    && data.renterName ==
+      get(chatUserPath(data.renterId)).data.fullName
+    && data.ownerName ==
+      get(chatUserPath(data.ownerId)).data.fullName;
+}
+
+function chatCanCreateConversation(conversationId) {
+  let data = request.resource.data;
+
+  return chatActiveUser()
+    && chatValidConversationFields(data)
+    && chatValidParticipants(data)
+    && data.renterId == request.auth.uid
+    && chatEligibleRenter(data.renterId)
+    && chatEligibleOwner(data.ownerId)
+    && chatValidPropertyId(data.propertyId)
+    && chatValidConversationId(conversationId, data)
+    && exists(chatPropertyPath(data.propertyId))
+    && chatPropertyMatches(data)
+    && chatValidConversationNames(data)
+    && chatValidInitialState(data);
+}
+
+

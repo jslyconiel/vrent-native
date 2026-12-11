@@ -1,0 +1,85 @@
+function chatSignedIn() {
+  return request.auth != null;
+}
+
+function chatUserPath(uid) {
+  return /databases/$(database)/documents/users/$(uid);
+}
+
+function chatActiveAccount(uid) {
+  return exists(chatUserPath(uid))
+    && get(chatUserPath(uid)).data.isSuspended == false;
+}
+
+function chatActiveUser() {
+  return chatSignedIn()
+    && chatActiveAccount(request.auth.uid);
+}
+
+function chatIsParticipant(data) {
+  return chatSignedIn()
+    && (
+      data.renterId == request.auth.uid
+      || data.ownerId == request.auth.uid
+    );
+}
+
+function chatConversationPath(conversationId) {
+  return /databases/$(database)/documents/conversations/$(conversationId);
+}
+
+function chatConversationExists(conversationId) {
+  return exists(chatConversationPath(conversationId));
+}
+
+function chatCanAccess(conversationId) {
+  return chatActiveUser()
+    && chatConversationExists(conversationId)
+    && chatIsParticipant(
+      get(chatConversationPath(conversationId)).data
+    );
+}
+
+function chatValidText(value) {
+  return value is string
+    && value.size() > 0
+    && value.size() <= 2000
+    && value.matches('[\\s\\S]*\\S[\\s\\S]*');
+}
+
+function chatValidParticipants(data) {
+  return data.renterId is string
+    && data.ownerId is string
+    && data.renterId.size() > 0
+    && data.ownerId.size() > 0
+    && data.renterId != data.ownerId
+    && data.participantIds == [
+      data.renterId,
+      data.ownerId
+    ];
+}
+
+function chatValidMessage(data, conversationId) {
+  return data.keys().hasAll([
+      'conversationId',
+      'senderId',
+      'text',
+      'type',
+      'createdAt',
+      'readAt'
+    ])
+    && data.keys().hasOnly([
+      'conversationId',
+      'senderId',
+      'text',
+      'type',
+      'createdAt',
+      'readAt'
+    ])
+    && data.conversationId == conversationId
+    && data.senderId == request.auth.uid
+    && data.type == 'text'
+    && chatValidText(data.text)
+    && data.createdAt == request.time
+    && data.readAt == null;
+}

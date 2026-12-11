@@ -1,0 +1,4541 @@
+
+========================================
+FILE: lib\models\room.dart
+========================================
+
+class Room {
+  final String id;
+  final String title;
+  final String type;
+  final String location;
+  final String city;
+  final String barangay;
+  final String nearSchool;
+  final String landmark;
+  final double distanceKm;
+  final int walkingMinutes;
+  final String genderPolicy;
+  final String utilitiesIncluded;
+  final double price;
+  final List<String> amenities;
+  final List<String> tags;
+  final int slotsAvailable;
+  final int totalSlots;
+  final String availableFrom;
+  final int minimumStayMonths;
+  final String ownerId;
+  final String ownerName;
+  final bool ownerVerified;
+  final String description;
+  final List<String> rules;
+  final String imageUrl;
+  final String videoUrl;
+  final double latitude;
+  final double longitude;
+  final bool isPublished;
+
+  const Room({
+    required this.id,
+    required this.title,
+    required this.type,
+    required this.location,
+    required this.city,
+    required this.price,
+    required this.ownerId,
+    this.barangay = '',
+    this.nearSchool = '',
+    this.landmark = '',
+    this.distanceKm = 0,
+    this.walkingMinutes = 0,
+    this.genderPolicy = 'Mixed',
+    this.utilitiesIncluded = 'Submetered',
+    this.amenities = const [],
+    this.tags = const [],
+    this.slotsAvailable = 0,
+    this.totalSlots = 0,
+    this.availableFrom = '',
+    this.minimumStayMonths = 1,
+    this.ownerName = '',
+    this.ownerVerified = false,
+    this.description = '',
+    this.rules = const [],
+    this.imageUrl = '',
+    this.videoUrl = '',
+    this.latitude = 0,
+    this.longitude = 0,
+    this.isPublished = false,
+  });
+
+  bool get isAvailable => slotsAvailable > 0;
+
+  factory Room.fromMap(String id, Map<String, dynamic> data) {
+    return Room(
+      id: id,
+      title: data['title'] ?? '',
+      type: data['type'] ?? 'Private Room',
+      location: data['location'] ?? '',
+      city: data['city'] ?? 'Oroquieta',
+      barangay: data['barangay'] ?? '',
+      nearSchool: data['nearSchool'] ?? '',
+      landmark: data['landmark'] ?? '',
+      distanceKm: (data['distanceKm'] as num? ?? 0).toDouble(),
+      walkingMinutes: (data['walkingMinutes'] as num? ?? 0).toInt(),
+      genderPolicy: data['genderPolicy'] ?? 'Mixed',
+      utilitiesIncluded: data['utilitiesIncluded'] ?? 'Submetered',
+      price: (data['price'] as num? ?? 0).toDouble(),
+      amenities: List<String>.from(data['amenities'] ?? []),
+      tags: List<String>.from(data['tags'] ?? []),
+      slotsAvailable: (data['slotsAvailable'] as num? ?? 0).toInt(),
+      totalSlots: (data['totalSlots'] as num? ?? 0).toInt(),
+      availableFrom: data['availableFrom'] ?? '',
+      minimumStayMonths: (data['minimumStayMonths'] as num? ?? 1).toInt(),
+      ownerId: data['ownerId'] ?? '',
+      ownerName: data['ownerName'] ?? '',
+      ownerVerified: data['ownerVerified'] == true,
+      description: data['description'] ?? '',
+      rules: List<String>.from(data['rules'] ?? []),
+      imageUrl: data['imageUrl'] ?? '',
+      videoUrl: data['videoUrl'] ?? '',
+      latitude: (data['latitude'] as num? ?? 0).toDouble(),
+      longitude: (data['longitude'] as num? ?? 0).toDouble(),
+      isPublished: data['isPublished'] == true,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'title': title,
+      'type': type,
+      'location': location,
+      'city': city,
+      'barangay': barangay,
+      'nearSchool': nearSchool,
+      'landmark': landmark,
+      'distanceKm': distanceKm,
+      'walkingMinutes': walkingMinutes,
+      'genderPolicy': genderPolicy,
+      'utilitiesIncluded': utilitiesIncluded,
+      'price': price,
+      'amenities': amenities,
+      'tags': tags,
+      'slotsAvailable': slotsAvailable,
+      'totalSlots': totalSlots,
+      'availableFrom': availableFrom,
+      'minimumStayMonths': minimumStayMonths,
+      'ownerId': ownerId,
+      'ownerName': ownerName,
+      'ownerVerified': ownerVerified,
+      'description': description,
+      'rules': rules,
+      'imageUrl': imageUrl,
+      'videoUrl': videoUrl,
+      'latitude': latitude,
+      'longitude': longitude,
+      'isPublished': isPublished,
+    };
+  }
+}
+
+========================================
+FILE: lib\models\audit_log.dart
+========================================
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class AuditLog {
+  final String id;
+  final String actorId;
+  final String actorName;
+  final String actorRole;
+  final String action;
+  final String targetId;
+  final String targetType;
+  final String description;
+  final DateTime? createdAt;
+
+  const AuditLog({
+    required this.id,
+    required this.actorId,
+    required this.actorName,
+    required this.actorRole,
+    required this.action,
+    required this.targetId,
+    required this.targetType,
+    required this.description,
+    required this.createdAt,
+  });
+
+  factory AuditLog.fromMap(String id, Map<String, dynamic> data) {
+    final timestamp = data['createdAt'];
+
+    return AuditLog(
+      id: id,
+      actorId: data['actorId'] as String? ?? '',
+      actorName: data['actorName'] as String? ?? '',
+      actorRole: data['actorRole'] as String? ?? '',
+      action: data['action'] as String? ?? '',
+      targetId: data['targetId'] as String? ?? '',
+      targetType: data['targetType'] as String? ?? '',
+      description: data['description'] as String? ?? '',
+      createdAt: timestamp is Timestamp ? timestamp.toDate() : null,
+    );
+  }
+}
+
+========================================
+FILE: lib\repositories\admin_repository.dart
+========================================
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/admin_statistics.dart';
+import '../models/app_user.dart';
+import '../models/audit_log.dart';
+import '../models/room.dart';
+
+class AdminRepository {
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _db.collection('users');
+
+  CollectionReference<Map<String, dynamic>> get _rooms =>
+      _db.collection('rooms');
+
+  CollectionReference<Map<String, dynamic>> get _auditLogs =>
+      _db.collection('audit_logs');
+
+  // Check the currently authenticated account.
+  //
+  // Firestore security rules remain the actual
+  // authorization boundary.
+
+  Future<AppUser> _requireAdmin() async {
+    final firebaseUser = _auth.currentUser;
+
+    if (firebaseUser == null) {
+      throw StateError('Authentication required.');
+    }
+
+    final snapshot = await _users
+        .doc(firebaseUser.uid)
+        .get(const GetOptions(source: Source.server));
+
+    final data = snapshot.data();
+
+    if (data == null) {
+      throw StateError('Administrative profile not found.');
+    }
+
+    final user = AppUser.fromMap(snapshot.id, data);
+
+    final authorized =
+        user.role == UserRole.admin || user.role == UserRole.superAdmin;
+
+    if (!authorized || user.isSuspended) {
+      throw StateError('Administrative access denied.');
+    }
+
+    return user;
+  }
+
+  // Retrieve registered users.
+
+  Stream<List<AppUser>> watchUsers() async* {
+    await _requireAdmin();
+
+    yield* _users.snapshots().map((snapshot) {
+      final users = snapshot.docs
+          .map((doc) => AppUser.fromMap(doc.id, doc.data()))
+          .toList();
+
+      users.sort(
+        (a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()),
+      );
+
+      return users;
+    });
+  }
+
+  // Retrieve renter accounts.
+
+  Stream<List<AppUser>> watchRenters() async* {
+    await _requireAdmin();
+
+    yield* _users
+        .where('role', isEqualTo: 'renter')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => AppUser.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
+
+  // Retrieve property owner accounts.
+
+  Stream<List<AppUser>> watchOwners() async* {
+    await _requireAdmin();
+
+    yield* _users
+        .where('role', isEqualTo: 'owner')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => AppUser.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
+
+  // Retrieve owners awaiting verification.
+
+  Stream<List<AppUser>> watchPendingOwners() {
+    return watchOwners().map(
+      (owners) => owners
+          .where((owner) => !owner.isVerified && !owner.isSuspended)
+          .toList(),
+    );
+  }
+
+  // Retrieve verified and active owners.
+
+  Stream<List<AppUser>> watchVerifiedOwners() {
+    return watchOwners().map(
+      (owners) => owners
+          .where((owner) => owner.isVerified && !owner.isSuspended)
+          .toList(),
+    );
+  }
+
+  // Retrieve all published and unpublished
+  // property listings.
+
+  Stream<List<Room>> watchProperties() async* {
+    await _requireAdmin();
+
+    yield* _rooms.snapshots().map((snapshot) {
+      final rooms = snapshot.docs
+          .map((doc) => Room.fromMap(doc.id, doc.data()))
+          .toList();
+
+      rooms.sort(
+        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+      );
+
+      return rooms;
+    });
+  }
+
+  Stream<List<Room>> watchPublishedProperties() {
+    return watchProperties().map(
+      (rooms) => rooms.where((room) => room.isPublished).toList(),
+    );
+  }
+
+  Stream<List<Room>> watchDraftProperties() {
+    return watchProperties().map(
+      (rooms) => rooms.where((room) => !room.isPublished).toList(),
+    );
+  }
+
+  // Retrieve an individual user.
+
+  Future<AppUser?> getUser(String uid) async {
+    await _requireAdmin();
+
+    final snapshot = await _users.doc(uid).get();
+
+    final data = snapshot.data();
+
+    if (data == null) return null;
+
+    return AppUser.fromMap(snapshot.id, data);
+  }
+
+  // Retrieve recent administrative audit logs.
+
+  Stream<List<AuditLog>> watchAuditLogs() async* {
+    await _requireAdmin();
+
+    yield* _auditLogs
+        .orderBy('createdAt', descending: true)
+        .limit(100)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => AuditLog.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
+
+  // Calculate actual platform statistics.
+
+  Future<AdminStatistics> getStatistics() async {
+    await _requireAdmin();
+
+    final results = await Future.wait([
+      _users.get(const GetOptions(source: Source.server)),
+      _rooms.get(const GetOptions(source: Source.server)),
+    ]);
+
+    final users = results[0].docs
+        .map((doc) => AppUser.fromMap(doc.id, doc.data()))
+        .toList();
+
+    final rooms = results[1].docs
+        .map((doc) => Room.fromMap(doc.id, doc.data()))
+        .toList();
+
+    final renters = users.where((user) => user.role == UserRole.renter).length;
+
+    final owners = users.where((user) => user.role == UserRole.owner).toList();
+
+    final admins = users
+        .where(
+          (user) =>
+              user.role == UserRole.admin || user.role == UserRole.superAdmin,
+        )
+        .length;
+
+    final verifiedOwners = owners
+        .where((owner) => owner.isVerified && !owner.isSuspended)
+        .length;
+
+    final pendingOwners = owners
+        .where((owner) => !owner.isVerified && !owner.isSuspended)
+        .length;
+
+    final suspendedUsers = users.where((user) => user.isSuspended).length;
+
+    final publishedRooms = rooms.where((room) => room.isPublished).toList();
+
+    final totalSlots = publishedRooms.fold<int>(
+      0,
+      (total, room) => total + room.totalSlots,
+    );
+
+    final availableSlots = publishedRooms.fold<int>(
+      0,
+      (total, room) => total + room.slotsAvailable,
+    );
+
+    return AdminStatistics(
+      totalUsers: users.length,
+      totalRenters: renters,
+      totalOwners: owners.length,
+      totalAdmins: admins,
+      verifiedOwners: verifiedOwners,
+      pendingOwners: pendingOwners,
+      suspendedUsers: suspendedUsers,
+      totalProperties: rooms.length,
+      publishedProperties: publishedRooms.length,
+      draftProperties: rooms.length - publishedRooms.length,
+      totalSlots: totalSlots,
+      availableSlots: availableSlots,
+    );
+  }
+}
+
+========================================
+FILE: lib\repositories\owner_repository.dart
+========================================
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/room.dart';
+
+class OwnerRepository {
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  CollectionReference<Map<String, dynamic>> get _rooms =>
+      _db.collection('rooms');
+
+  String get _uid {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      throw StateError('Authentication required.');
+    }
+
+    return user.uid;
+  }
+
+  Stream<List<Room>> watchProperties() {
+    return _rooms.where('ownerId', isEqualTo: _uid).snapshots().map((snapshot) {
+      final rooms = snapshot.docs
+          .map((doc) => Room.fromMap(doc.id, doc.data()))
+          .toList();
+
+      rooms.sort((a, b) => a.title.compareTo(b.title));
+
+      return rooms;
+    });
+  }
+
+  Future<void> saveProperty({required Room room, required bool editing}) async {
+    final uid = _uid;
+
+    if (room.ownerId != uid) {
+      throw StateError('Invalid property owner.');
+    }
+
+    if (editing) {
+      await _db.runTransaction((transaction) async {
+        final reference = _rooms.doc(room.id);
+        final snapshot = await transaction.get(reference);
+        final data = snapshot.data();
+
+        if (data == null || data['ownerId'] != uid) {
+          throw StateError('Property access denied.');
+        }
+
+        transaction.update(reference, {
+          ...room.toMap(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } else {
+      await _rooms.add({
+        ...room.toMap(),
+        'isPublished': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  Future<void> setPublished(String roomId, bool published) async {
+    final uid = _uid;
+
+    await _db.runTransaction((transaction) async {
+      final reference = _rooms.doc(roomId);
+      final snapshot = await transaction.get(reference);
+      final data = snapshot.data();
+
+      if (data == null || data['ownerId'] != uid) {
+        throw StateError('Property access denied.');
+      }
+
+      transaction.update(reference, {
+        'isPublished': published,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> deleteProperty(String roomId) async {
+    final uid = _uid;
+
+    await _db.runTransaction((transaction) async {
+      final reference = _rooms.doc(roomId);
+      final snapshot = await transaction.get(reference);
+      final data = snapshot.data();
+
+      if (data == null || data['ownerId'] != uid) {
+        throw StateError('Property access denied.');
+      }
+
+      if (data['isPublished'] == true) {
+        throw StateError('Unpublish the property before deleting.');
+      }
+
+      if (data['slotsAvailable'] != data['totalSlots']) {
+        throw StateError('Properties with occupied slots cannot be deleted.');
+      }
+
+      transaction.delete(reference);
+    });
+  }
+}
+
+========================================
+FILE: lib\repositories\room_repository.dart
+========================================
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../models/room.dart';
+
+class RoomRepository {
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  CollectionReference<Map<String, dynamic>> get _rooms =>
+      _db.collection('rooms');
+
+  Stream<List<Room>> watchPublishedRooms() {
+    return _rooms
+        .where('isPublished', isEqualTo: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Room.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
+
+  Stream<List<Room>> watchOwnerRooms(String ownerId) {
+    return _rooms
+        .where('ownerId', isEqualTo: ownerId)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Room.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
+
+  Future<Room?> getRoom(String roomId) async {
+    final doc = await _rooms.doc(roomId).get();
+    final data = doc.data();
+
+    if (data == null) return null;
+
+    return Room.fromMap(doc.id, data);
+  }
+
+  CollectionReference<Map<String, dynamic>> _favorites(String uid) {
+    return _db.collection('users').doc(uid).collection('favorites');
+  }
+
+  Stream<Set<String>> watchFavorites(String uid) {
+    return _favorites(uid)
+        .snapshots()
+        .map((snapshot) => snapshot.docs.map((doc) => doc.id).toSet());
+  }
+
+  Future<void> toggleFavorite({
+    required String uid,
+    required String roomId,
+    required bool isSaved,
+  }) async {
+    final reference = _favorites(uid).doc(roomId);
+
+    if (isSaved) {
+      await reference.delete();
+    } else {
+      await reference.set({
+        'roomId': roomId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+}
+
+========================================
+FILE: lib\features\owner\owner_properties_screen.dart
+========================================
+
+import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/security/rbac.dart';
+import '../../models/app_user.dart';
+import '../../models/room.dart';
+import '../../repositories/owner_repository.dart';
+
+import '../../shared/widgets/glass_panel.dart';
+import '../../shared/widgets/premium_button.dart';
+import '../../shared/widgets/premium_loading.dart';
+import '../../shared/widgets/premium_empty_state.dart';
+import '../../shared/widgets/premium_stat_card.dart';
+
+import 'property_form_screen.dart';
+
+class OwnerPropertiesScreen extends StatefulWidget {
+  final AppUser user;
+  final bool showOverview;
+
+  const OwnerPropertiesScreen({
+    super.key,
+    required this.user,
+    this.showOverview = false,
+  });
+
+  @override
+  State<OwnerPropertiesScreen> createState() => _OwnerPropertiesScreenState();
+}
+
+class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
+  final _repository = OwnerRepository();
+  final _searchController = TextEditingController();
+  final Set<String> _busy = {};
+
+  late Stream<List<Room>> _stream;
+
+  String _search = '';
+  String _filter = 'All listings';
+  String _sort = 'Name: A to Z';
+
+  bool get _canManage =>
+      RBAC.hasPermission(widget.user, Permission.manageProperties);
+
+  @override
+  void initState() {
+    super.initState();
+    _stream = _repository.watchProperties();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _message(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _reload() {
+    setState(() {
+      _stream = _repository.watchProperties();
+    });
+  }
+
+  String _price(double value) {
+    return NumberFormat.currency(
+      locale: 'en_PH',
+      symbol: '₱',
+      decimalDigits: 0,
+    ).format(value);
+  }
+
+  Future<void> _openForm([Room? room]) async {
+    if (!_canManage) {
+      _message('Owner verification required.');
+      return;
+    }
+
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PropertyFormScreen(user: widget.user, room: room),
+      ),
+    );
+
+    if (saved == true) {
+      _message(
+        room == null
+            ? 'Property draft created successfully.'
+            : 'Property updated successfully.',
+      );
+    }
+  }
+
+  Future<void> _perform(
+    Room room,
+    Future<void> Function() action,
+    String message,
+  ) async {
+    if (!_canManage || _busy.contains(room.id)) {
+      return;
+    }
+
+    setState(() => _busy.add(room.id));
+
+    try {
+      await action();
+      _message(message);
+    } catch (_) {
+      _message(
+        'Unable to complete the operation. '
+        'Check your permissions and connection.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _busy.remove(room.id));
+      }
+    }
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String description,
+    required String action,
+    bool destructive = false,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+          icon: Icon(
+            destructive ? Icons.delete_outline : Icons.public_rounded,
+            color: destructive ? AppColors.error : AppColors.gold,
+            size: 40,
+          ),
+          title: Text(title, style: AppTheme.editorial(fontSize: 26)),
+          content: Text(description, textAlign: TextAlign.center),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: Text(
+                action,
+                style: TextStyle(
+                  color: destructive ? AppColors.error : AppColors.gold,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    return result == true;
+  }
+
+  Future<void> _publish(Room room) async {
+    final publishing = !room.isPublished;
+
+    final confirmed = await _confirm(
+      title: publishing ? 'Publish property?' : 'Unpublish property?',
+      description: publishing
+          ? '"${room.title}" will become visible to renters.'
+          : '"${room.title}" will be hidden from the marketplace.',
+      action: publishing ? 'Publish' : 'Unpublish',
+    );
+
+    if (!mounted || !confirmed) return;
+
+    await _perform(
+      room,
+      () => _repository.setPublished(room.id, publishing),
+      publishing ? 'Property published.' : 'Property unpublished.',
+    );
+  }
+
+  Future<void> _delete(Room room) async {
+    if (!_canManage) return;
+
+    if (room.isPublished) {
+      _message('Unpublish this property first.');
+      return;
+    }
+
+    if (room.slotsAvailable != room.totalSlots) {
+      _message('Properties with occupied spaces cannot be deleted.');
+      return;
+    }
+
+    final confirmed = await _confirm(
+      title: 'Delete property?',
+      description:
+          'Permanently delete "${room.title}"? '
+          'This action cannot be undone.',
+      action: 'Delete',
+      destructive: true,
+    );
+
+    if (!mounted || !confirmed) return;
+
+    await _perform(
+      room,
+      () => _repository.deleteProperty(room.id),
+      'Property deleted.',
+    );
+  }
+
+  List<Room> _filteredRooms(List<Room> rooms) {
+    final query = _search.trim().toLowerCase();
+
+    final result = rooms.where((room) {
+      final searchable = [
+        room.title,
+        room.type,
+        room.location,
+        room.city,
+        room.barangay,
+      ].join(' ').toLowerCase();
+
+      final matchesSearch = query.isEmpty || searchable.contains(query);
+
+      final matchesFilter =
+          _filter == 'All listings' ||
+          (_filter == 'Published' && room.isPublished) ||
+          (_filter == 'Drafts' && !room.isPublished);
+
+      return matchesSearch && matchesFilter;
+    }).toList();
+
+    switch (_sort) {
+      case 'Price: Low to High':
+        result.sort((a, b) => a.price.compareTo(b.price));
+        break;
+
+      case 'Price: High to Low':
+        result.sort((a, b) => b.price.compareTo(a.price));
+        break;
+
+      default:
+        result.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
+    }
+
+    return result;
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+
+    setState(() {
+      _search = '';
+      _filter = 'All listings';
+      _sort = 'Name: A to Z';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Room>>(
+      stream: _stream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return PremiumEmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: 'Unable to load properties.',
+            description: 'Check your connection and try again.',
+            actionLabel: 'Try again',
+            onAction: _reload,
+          );
+        }
+
+        if (!snapshot.hasData) {
+          return const PremiumLoading(
+            message: 'Preparing your property portfolio...',
+          );
+        }
+
+        final rooms = snapshot.data!;
+        final filtered = _filteredRooms(rooms);
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 850;
+
+            return SingleChildScrollView(
+              padding: EdgeInsets.all(wide ? 32 : 18),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1500),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _header(wide),
+
+                      const SizedBox(height: 24),
+
+                      if (!_canManage) ...[
+                        _verificationNotice(),
+                        const SizedBox(height: 24),
+                      ],
+
+                      _statistics(rooms),
+
+                      const SizedBox(height: 28),
+
+                      _searchBar(),
+
+                      const SizedBox(height: 16),
+
+                      _filters(),
+
+                      const SizedBox(height: 24),
+
+                      Text(
+                        '${filtered.length} '
+                        '${filtered.length == 1 ? 'property' : 'properties'}',
+                        style: const TextStyle(
+                          color: AppColors.sage,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      if (rooms.isEmpty)
+                        PremiumEmptyState(
+                          icon: Icons.apartment_outlined,
+                          title: 'Your portfolio starts here.',
+                          description:
+                              'Create your first property '
+                              'listing to get started.',
+                          actionLabel: _canManage ? 'Add property' : null,
+                          onAction: _canManage ? () => _openForm() : null,
+                        )
+                      else if (filtered.isEmpty)
+                        PremiumEmptyState(
+                          icon: Icons.search_off_rounded,
+                          title: 'No matching properties.',
+                          description:
+                              'Try changing your search '
+                              'or listing filters.',
+                          actionLabel: 'Clear filters',
+                          onAction: _clearFilters,
+                        )
+                      else
+                        _propertyGrid(filtered),
+
+                      const SizedBox(height: 36),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _header(bool wide) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('PARTNER COLLECTION', style: AppTheme.eyebrow()),
+
+        const SizedBox(height: 12),
+
+        Text(
+          widget.showOverview
+              ? 'Welcome, ${widget.user.fullName}.'
+              : 'Your properties.',
+          style: AppTheme.editorial(fontSize: wide ? 48 : 36),
+        ),
+
+        const SizedBox(height: 12),
+
+        const Text(
+          'Manage, update and monitor your property portfolio.',
+          style: TextStyle(color: AppColors.sage, height: 1.6),
+        ),
+
+        const SizedBox(height: 22),
+
+        PremiumButton(
+          label: 'Add new property',
+          icon: Icons.add_rounded,
+          onPressed: _canManage ? () => _openForm() : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _verificationNotice() {
+    return GlassPanel(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.shield_outlined, color: AppColors.warning, size: 30),
+
+          const SizedBox(width: 14),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Property management restricted',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  widget.user.isSuspended
+                      ? 'Your account is restricted.'
+                      : 'Owner verification is required '
+                            'before managing properties.',
+                  style: const TextStyle(color: AppColors.sage, height: 1.6),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statistics(List<Room> rooms) {
+    final published = rooms.where((room) => room.isPublished).length;
+
+    final items = [
+      PremiumStatCard(
+        title: 'Properties',
+        value: '${rooms.length}',
+        icon: Icons.apartment_outlined,
+      ),
+      PremiumStatCard(
+        title: 'Published',
+        value: '$published',
+        icon: Icons.public_rounded,
+        accent: AppColors.success,
+      ),
+      PremiumStatCard(
+        title: 'Drafts',
+        value: '${rooms.length - published}',
+        icon: Icons.edit_note_rounded,
+        accent: AppColors.warning,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 600 ? 3 : 2;
+
+        const spacing = 12.0;
+
+        final width =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: items.map((item) {
+            return SizedBox(width: width, child: item);
+          }).toList(),
+        );
+      },
+    );
+  }
+
+  Widget _searchBar() {
+    return TextField(
+      controller: _searchController,
+      onChanged: (value) {
+        setState(() => _search = value);
+      },
+      decoration: InputDecoration(
+        hintText: 'Search your properties...',
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: _search.isEmpty
+            ? null
+            : IconButton(
+                onPressed: () {
+                  _searchController.clear();
+
+                  setState(() => _search = '');
+                },
+                icon: const Icon(Icons.close),
+              ),
+      ),
+    );
+  }
+
+  Widget _filters() {
+    const filters = ['All listings', 'Published', 'Drafts'];
+
+    const sorts = ['Name: A to Z', 'Price: Low to High', 'Price: High to Low'];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: filters.map((filter) {
+            final selected = _filter == filter;
+
+            return ChoiceChip(
+              label: Text(filter),
+              selected: selected,
+              selectedColor: AppColors.gold,
+              labelStyle: TextStyle(
+                color: selected ? AppColors.background : AppColors.ivory,
+                fontWeight: FontWeight.w700,
+              ),
+              onSelected: (_) {
+                setState(() => _filter = filter);
+              },
+            );
+          }).toList(),
+        ),
+
+        const SizedBox(height: 16),
+
+        DropdownButtonFormField<String>(
+          key: ValueKey(_sort),
+          initialValue: _sort,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Sort properties',
+            prefixIcon: Icon(Icons.sort_rounded),
+          ),
+          items: sorts.map((sort) {
+            return DropdownMenuItem(value: sort, child: Text(sort));
+          }).toList(),
+          onChanged: (value) {
+            if (value != null) {
+              setState(() => _sort = value);
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _propertyGrid(List<Room> rooms) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 1100
+            ? 3
+            : constraints.maxWidth >= 650
+            ? 2
+            : 1;
+
+        const spacing = 20.0;
+
+        final width =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: rooms.map((room) {
+            return SizedBox(
+              key: ValueKey(room.id),
+              width: width,
+              child: _propertyCard(room),
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
+
+  Widget _propertyCard(Room room) {
+    final busy = _busy.contains(room.id);
+    final enabled = _canManage && !busy;
+
+    final occupied = room.totalSlots > 0
+        ? (room.totalSlots - room.slotsAvailable)
+              .clamp(0, room.totalSlots)
+              .toInt()
+        : 0;
+
+    final ratio = room.totalSlots == 0 ? 0.0 : occupied / room.totalSlots;
+
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 1.65,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                room.imageUrl.isEmpty
+                    ? _imagePlaceholder()
+                    : CachedNetworkImage(
+                        imageUrl: room.imageUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (_, _) {
+                          return const PremiumSkeleton(height: 200, radius: 0);
+                        },
+                        errorWidget: (_, _, _) {
+                          return _imagePlaceholder();
+                        },
+                      ),
+
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x66000000),
+                        Colors.transparent,
+                        Color(0xAA081F19),
+                      ],
+                    ),
+                  ),
+                ),
+
+                Positioned(
+                  top: 14,
+                  left: 14,
+                  child: _statusBadge(room.isPublished),
+                ),
+
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Material(
+                    color: AppColors.background,
+                    shape: const CircleBorder(),
+                    child: PopupMenuButton<String>(
+                      enabled: enabled,
+                      icon: const Icon(Icons.more_horiz, color: AppColors.gold),
+                      onSelected: (value) {
+                        switch (value) {
+                          case 'edit':
+                            _openForm(room);
+                            break;
+                          case 'publish':
+                            _publish(room);
+                            break;
+                          case 'delete':
+                            _delete(room);
+                            break;
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Edit property'),
+                        ),
+                        PopupMenuItem(
+                          value: 'publish',
+                          child: Text(
+                            room.isPublished ? 'Unpublish' : 'Publish',
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            'Delete property',
+                            style: TextStyle(color: AppColors.error),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(room.type.toUpperCase(), style: AppTheme.eyebrow()),
+
+                const SizedBox(height: 10),
+
+                Text(
+                  room.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.editorial(fontSize: 26),
+                ),
+
+                const SizedBox(height: 10),
+
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 18,
+                      color: AppColors.gold,
+                    ),
+
+                    const SizedBox(width: 6),
+
+                    Expanded(
+                      child: Text(
+                        room.location,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.sage,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
+
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  children: [
+                    Text(
+                      _price(room.price),
+                      style: AppTheme.editorial(
+                        fontSize: 32,
+                        color: AppColors.champagne,
+                      ),
+                    ),
+
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        '/ month',
+                        style: TextStyle(color: AppColors.sage, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
+
+                const Divider(),
+
+                const SizedBox(height: 12),
+
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Occupancy',
+                        style: TextStyle(color: AppColors.sage),
+                      ),
+                    ),
+
+                    Text(
+                      '$occupied / ${room.totalSlots}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.champagne,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: LinearProgressIndicator(
+                    value: ratio,
+                    minHeight: 8,
+                    color: AppColors.gold,
+                    backgroundColor: AppColors.elevated,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                Text(
+                  '${room.slotsAvailable} available spaces',
+                  style: const TextStyle(color: AppColors.sage, fontSize: 12),
+                ),
+
+                const SizedBox(height: 22),
+
+                PremiumButton(
+                  label: 'Edit listing',
+                  icon: Icons.edit_outlined,
+                  outlined: true,
+                  onPressed: enabled ? () => _openForm(room) : null,
+                ),
+
+                const SizedBox(height: 10),
+
+                PremiumButton(
+                  label: room.isPublished ? 'Unpublish' : 'Publish listing',
+                  icon: room.isPublished
+                      ? Icons.visibility_off_outlined
+                      : Icons.public_rounded,
+                  outlined: room.isPublished,
+                  loading: busy,
+                  onPressed: enabled ? () => _publish(room) : null,
+                ),
+
+                if (busy) ...[
+                  const SizedBox(height: 14),
+                  const LinearProgressIndicator(),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusBadge(bool published) {
+    final color = published ? AppColors.success : AppColors.warning;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+
+          const SizedBox(width: 7),
+
+          Text(
+            published ? 'PUBLISHED' : 'DRAFT',
+            style: TextStyle(
+              color: color,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _imagePlaceholder() {
+    return Container(
+      decoration: const BoxDecoration(gradient: AppColors.emeraldGradient),
+      child: const Icon(
+        Icons.apartment_outlined,
+        color: AppColors.gold,
+        size: 64,
+      ),
+    );
+  }
+}
+
+========================================
+FILE: lib\features\owner\property_form_screen.dart
+========================================
+
+import 'package:material_ui/material_ui.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/security/rbac.dart';
+import '../../models/app_user.dart';
+import '../../models/room.dart';
+import '../../repositories/owner_repository.dart';
+
+import '../../shared/widgets/premium_background.dart';
+import '../../shared/widgets/premium_button.dart';
+import '../../shared/widgets/glass_panel.dart';
+import '../../shared/widgets/premium_loading.dart';
+
+class PropertyFormScreen extends StatefulWidget {
+  final AppUser user;
+  final Room? room;
+
+  const PropertyFormScreen({super.key, required this.user, this.room});
+
+  @override
+  State<PropertyFormScreen> createState() => _PropertyFormScreenState();
+}
+
+class _PropertyFormScreenState extends State<PropertyFormScreen> {
+  final _repository = OwnerRepository();
+
+  final _formKeys = List.generate(5, (_) => GlobalKey<FormState>());
+
+  final _scrollController = ScrollController();
+
+  late final TextEditingController _title;
+  late final TextEditingController _location;
+  late final TextEditingController _city;
+  late final TextEditingController _barangay;
+  late final TextEditingController _school;
+  late final TextEditingController _landmark;
+  late final TextEditingController _price;
+  late final TextEditingController _totalSlots;
+  late final TextEditingController _availableSlots;
+  late final TextEditingController _description;
+  late final TextEditingController _customAmenity;
+  late final TextEditingController _rules;
+  late final TextEditingController _imageUrl;
+  late final TextEditingController _videoUrl;
+  late final TextEditingController _availableFrom;
+  late final TextEditingController _minimumStay;
+
+  late String _type;
+  late String _gender;
+  late String _utilities;
+
+  final Set<String> _selectedAmenities = {};
+
+  int _step = 0;
+  bool _saving = false;
+  String _previewUrl = '';
+
+  bool get _editing => widget.room != null;
+
+  bool get _canManage =>
+      RBAC.hasPermission(widget.user, Permission.manageProperties);
+
+  static const _types = [
+    'Shared Room',
+    'Studio',
+    'Dormitory Bed',
+    'Private Room',
+  ];
+
+  static const _genderOptions = ['Mixed', 'Male Only', 'Female Only'];
+
+  static const _utilityOptions = [
+    'Included',
+    'Submetered',
+    'Water Included',
+    'Electricity Included',
+    'Not Included',
+  ];
+
+  static const _amenityOptions = [
+    'Wi-Fi',
+    'Air Conditioning',
+    'Electric Fan',
+    'Private Bathroom',
+    'Shared Bathroom',
+    'Kitchen',
+    'Refrigerator',
+    'Study Area',
+    'Laundry Area',
+    'Parking',
+    'CCTV',
+    'Security',
+    'Furnished',
+    'Bed',
+    'Cabinet',
+    'Water Supply',
+    'Balcony',
+    'Common Area',
+  ];
+
+  static const _stepTitles = [
+    'Property information',
+    'Location details',
+    'Pricing & availability',
+    'Amenities & policies',
+    'Property media',
+  ];
+
+  static const _stepDescriptions = [
+    'Introduce your property to future renters.',
+    'Help renters understand the location.',
+    'Configure your rental terms and capacity.',
+    'Describe the living experience.',
+    'Showcase your property and review your listing.',
+  ];
+
+  static const _stepIcons = [
+    Icons.apartment_outlined,
+    Icons.location_on_outlined,
+    Icons.payments_outlined,
+    Icons.checklist_rounded,
+    Icons.image_outlined,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+
+    final room = widget.room;
+
+    _title = TextEditingController(text: room?.title ?? '');
+
+    _location = TextEditingController(text: room?.location ?? '');
+
+    _city = TextEditingController(text: room?.city ?? 'Oroquieta');
+
+    _barangay = TextEditingController(text: room?.barangay ?? '');
+
+    _school = TextEditingController(text: room?.nearSchool ?? '');
+
+    _landmark = TextEditingController(text: room?.landmark ?? '');
+
+    _price = TextEditingController(text: room?.price.toString() ?? '');
+
+    _totalSlots = TextEditingController(
+      text: room?.totalSlots.toString() ?? '1',
+    );
+
+    _availableSlots = TextEditingController(
+      text: room?.slotsAvailable.toString() ?? '1',
+    );
+
+    _description = TextEditingController(text: room?.description ?? '');
+
+    _customAmenity = TextEditingController();
+
+    _rules = TextEditingController(text: room?.rules.join('\n') ?? '');
+
+    _imageUrl = TextEditingController(text: room?.imageUrl ?? '');
+
+    _videoUrl = TextEditingController(text: room?.videoUrl ?? '');
+
+    _availableFrom = TextEditingController(text: room?.availableFrom ?? '');
+
+    _minimumStay = TextEditingController(
+      text: room?.minimumStayMonths.toString() ?? '1',
+    );
+
+    _type = _types.contains(room?.type) ? room!.type : 'Private Room';
+
+    _gender = _genderOptions.contains(room?.genderPolicy)
+        ? room!.genderPolicy
+        : 'Mixed';
+
+    _utilities = _utilityOptions.contains(room?.utilitiesIncluded)
+        ? room!.utilitiesIncluded
+        : 'Submetered';
+
+    _selectedAmenities.addAll(room?.amenities ?? []);
+
+    _previewUrl = _imageUrl.text.trim();
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [
+      _title,
+      _location,
+      _city,
+      _barangay,
+      _school,
+      _landmark,
+      _price,
+      _totalSlots,
+      _availableSlots,
+      _description,
+      _customAmenity,
+      _rules,
+      _imageUrl,
+      _videoUrl,
+      _availableFrom,
+      _minimumStay,
+    ]) {
+      controller.dispose();
+    }
+
+    _scrollController.dispose();
+
+    super.dispose();
+  }
+
+  void _message(String text) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  List<String> _splitRules() {
+    return _rules.text
+        .split('\n')
+        .map((rule) => rule.trim())
+        .where((rule) => rule.isNotEmpty)
+        .toSet()
+        .toList();
+  }
+
+  String? _required(String? value, {int maximum = 300}) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) {
+      return 'This field is required';
+    }
+
+    if (text.length > maximum) {
+      return 'Maximum $maximum characters';
+    }
+
+    return null;
+  }
+
+  String? _integer(String? value, {int minimum = 0, int maximum = 10000}) {
+    final number = int.tryParse(value?.trim() ?? '');
+
+    if (number == null || number < minimum || number > maximum) {
+      return 'Enter a whole number from '
+          '$minimum to $maximum';
+    }
+
+    return null;
+  }
+
+  String? _validPrice(String? value) {
+    final price = double.tryParse(value?.trim() ?? '');
+
+    if (price == null || !price.isFinite || price <= 0 || price > 1000000) {
+      return 'Enter a valid monthly rent';
+    }
+
+    return null;
+  }
+
+  String? _validUrl(String? value) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) return null;
+
+    final uri = Uri.tryParse(text);
+
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        text.length > 2000) {
+      return 'Enter a valid HTTPS URL';
+    }
+
+    return null;
+  }
+
+  String? _validDate(String? value) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) return null;
+
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text)) {
+      return 'Use YYYY-MM-DD';
+    }
+
+    final date = DateTime.tryParse(text);
+
+    if (date == null || DateFormat('yyyy-MM-dd').format(date) != text) {
+      return 'Enter a valid calendar date';
+    }
+
+    return null;
+  }
+
+  bool _validateStep(int step) {
+    final valid = _formKeys[step].currentState?.validate() ?? false;
+
+    if (!valid) return false;
+
+    if (step == 2) {
+      final total = int.tryParse(_totalSlots.text.trim());
+      final available = int.tryParse(_availableSlots.text.trim());
+
+      if (total == null || available == null || available > total) {
+        _message('Available spaces cannot exceed total capacity.');
+        return false;
+      }
+    }
+
+    if (step == 3) {
+      if (_selectedAmenities.length > 100) {
+        _message('A maximum of 100 amenities is allowed.');
+        return false;
+      }
+
+      if (_splitRules().length > 100) {
+        _message('A maximum of 100 house rules is allowed.');
+        return false;
+      }
+
+      if (_customAmenity.text.trim().isNotEmpty) {
+        _message('Add or clear your custom amenity before continuing.');
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  void _next() {
+    if (_saving || !_validateStep(_step)) return;
+
+    if (_step < 4) {
+      FocusScope.of(context).unfocus();
+
+      setState(() => _step++);
+
+      _scrollToTop();
+    } else {
+      _save();
+    }
+  }
+
+  void _previous() {
+    if (_saving || _step == 0) return;
+
+    FocusScope.of(context).unfocus();
+
+    setState(() => _step--);
+
+    _scrollToTop();
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+
+    final firstDate = DateTime(1900);
+    final lastDate = DateTime(now.year + 10, 12, 31);
+
+    var initial = DateTime.tryParse(_availableFrom.text.trim()) ?? now;
+
+    if (initial.isBefore(firstDate) || initial.isAfter(lastDate)) {
+      initial = now;
+    }
+
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+
+    if (!mounted || selected == null) return;
+
+    setState(() {
+      _availableFrom.text = DateFormat('yyyy-MM-dd').format(selected);
+    });
+  }
+
+  void _addAmenity() {
+    final value = _customAmenity.text.trim();
+
+    if (value.isEmpty) return;
+
+    if (value.length > 100) {
+      _message('Amenity names must be 100 characters or fewer.');
+      return;
+    }
+
+    if (_selectedAmenities.length >= 100) {
+      _message('A maximum of 100 amenities is allowed.');
+      return;
+    }
+
+    final exists = _selectedAmenities.any(
+      (item) => item.toLowerCase() == value.toLowerCase(),
+    );
+
+    if (exists) {
+      _customAmenity.clear();
+      _message('This amenity is already selected.');
+      return;
+    }
+
+    setState(() {
+      _selectedAmenities.add(value);
+      _customAmenity.clear();
+    });
+  }
+
+  void _updatePreview() {
+    final value = _imageUrl.text.trim();
+
+    final error = _validUrl(value);
+
+    if (error != null) {
+      _message(error);
+      return;
+    }
+
+    setState(() => _previewUrl = value);
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+
+    if (!_canManage) {
+      _message('Verified owner account required.');
+      return;
+    }
+
+    // Every form stays mounted in the IndexedStack.
+    // Validate all five stages before writing to Firestore.
+    for (var index = 0; index < 5; index++) {
+      if (!_validateStep(index)) {
+        setState(() => _step = index);
+        _scrollToTop();
+        return;
+      }
+    }
+
+    final total = int.parse(_totalSlots.text.trim());
+
+    final available = int.parse(_availableSlots.text.trim());
+
+    setState(() => _saving = true);
+
+    try {
+      final previous = widget.room;
+
+      final room = Room(
+        id: previous?.id ?? '',
+        title: _title.text.trim(),
+        type: _type,
+        location: _location.text.trim(),
+        city: _city.text.trim(),
+        barangay: _barangay.text.trim(),
+        nearSchool: _school.text.trim(),
+        landmark: _landmark.text.trim(),
+        distanceKm: previous?.distanceKm ?? 0,
+        walkingMinutes: previous?.walkingMinutes ?? 0,
+        genderPolicy: _gender,
+        utilitiesIncluded: _utilities,
+        price: double.parse(_price.text.trim()),
+        amenities: _selectedAmenities.toList(),
+        tags: previous?.tags ?? [],
+        slotsAvailable: available,
+        totalSlots: total,
+        availableFrom: _availableFrom.text.trim(),
+        minimumStayMonths: int.parse(_minimumStay.text.trim()),
+        ownerId: widget.user.uid,
+        ownerName: widget.user.fullName,
+        ownerVerified: widget.user.isVerified,
+        description: _description.text.trim(),
+        rules: _splitRules(),
+        imageUrl: _imageUrl.text.trim(),
+        videoUrl: _videoUrl.text.trim(),
+        latitude: previous?.latitude ?? 0,
+        longitude: previous?.longitude ?? 0,
+        isPublished: previous?.isPublished ?? false,
+      );
+
+      await _repository.saveProperty(room: room, editing: _editing);
+
+      if (!mounted) return;
+
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      _message(
+        'Unable to save the property. '
+        'Check your connection and permissions.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !_saving,
+          title: Text(_editing ? 'Edit property' : 'Create listing'),
+        ),
+
+        body: PremiumBackground(
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(20),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 850),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _header(),
+
+                            const SizedBox(height: 26),
+
+                            _progress(),
+
+                            const SizedBox(height: 26),
+
+                            IndexedStack(
+                              index: _step,
+                              children: [
+                                _stage(0, _propertyInformation()),
+                                _stage(1, _locationInformation()),
+                                _stage(2, _pricingInformation()),
+                                _stage(3, _amenitiesInformation()),
+                                _stage(4, _mediaInformation()),
+                              ],
+                            ),
+
+                            const SizedBox(height: 30),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                _bottomActions(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _editing ? 'REFINE YOUR LISTING' : 'CREATE YOUR LISTING',
+          style: AppTheme.eyebrow(),
+        ),
+
+        const SizedBox(height: 12),
+
+        Text(
+          _editing ? 'Make it even better.' : 'A space worth sharing.',
+          style: AppTheme.editorial(fontSize: 38),
+        ),
+
+        const SizedBox(height: 12),
+
+        Text(
+          _editing
+              ? 'Update your existing property information.'
+              : 'Create a property listing in five simple stages.',
+          style: const TextStyle(color: AppColors.sage, height: 1.6),
+        ),
+      ],
+    );
+  }
+
+  Widget _progress() {
+    return GlassPanel(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'STEP ${_step + 1} OF 5',
+                  style: AppTheme.eyebrow(),
+                ),
+              ),
+
+              Text(
+                '${((_step + 1) / 5 * 100).round()}%',
+                style: const TextStyle(
+                  color: AppColors.champagne,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          Row(
+            children: List.generate(5, (index) {
+              final active = index == _step;
+              final completed = index < _step;
+
+              return Expanded(
+                child: Column(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: active || completed
+                            ? AppColors.gold
+                            : AppColors.elevated,
+                      ),
+                      child: Center(
+                        child: completed
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: AppColors.background,
+                                size: 20,
+                              )
+                            : Text(
+                                '${index + 1}',
+                                style: TextStyle(
+                                  color: active
+                                      ? AppColors.background
+                                      : AppColors.sage,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Icon(
+                      _stepIcons[index],
+                      color: active ? AppColors.gold : AppColors.sage,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+
+          const SizedBox(height: 20),
+
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: (_step + 1) / 5,
+              minHeight: 6,
+              color: AppColors.gold,
+              backgroundColor: AppColors.elevated,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stage(int index, List<Widget> children) {
+    return Form(
+      key: _formKeys[index],
+      child: GlassPanel(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(_stepIcons[index], color: AppColors.gold, size: 38),
+
+            const SizedBox(height: 16),
+
+            Text(_stepTitles[index], style: AppTheme.editorial(fontSize: 29)),
+
+            const SizedBox(height: 10),
+
+            Text(
+              _stepDescriptions[index],
+              style: const TextStyle(color: AppColors.sage, height: 1.6),
+            ),
+
+            const SizedBox(height: 26),
+
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? hint,
+    IconData? icon,
+    String? Function(String?)? validator,
+    TextInputType? keyboardType,
+    int lines = 1,
+    int? maxLength,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: TextFormField(
+        controller: controller,
+        enabled: !_saving,
+        validator: validator,
+        keyboardType: keyboardType,
+        maxLines: lines,
+        maxLength: maxLength,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          prefixIcon: icon == null ? null : Icon(icon),
+          alignLabelWithHint: lines > 1,
+        ),
+      ),
+    );
+  }
+
+  Widget _dropdown(
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String> onChanged,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: DropdownButtonFormField<String>(
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: options.map((option) {
+          return DropdownMenuItem(value: option, child: Text(option));
+        }).toList(),
+        onChanged: _saving
+            ? null
+            : (value) {
+                if (value != null) {
+                  onChanged(value);
+                }
+              },
+      ),
+    );
+  }
+
+  List<Widget> _propertyInformation() {
+    return [
+      _field(
+        _title,
+        'Property name',
+        hint: 'e.g. Emerald Residence',
+        icon: Icons.apartment_outlined,
+        validator: (value) => _required(value, maximum: 150),
+        maxLength: 150,
+      ),
+
+      _dropdown('Property type', _type, _types, (value) {
+        setState(() => _type = value);
+      }),
+
+      _field(
+        _description,
+        'Property description',
+        hint: 'Describe the property and living experience.',
+        lines: 6,
+        maxLength: 10000,
+        validator: (value) => _required(value, maximum: 10000),
+      ),
+    ];
+  }
+
+  List<Widget> _locationInformation() {
+    return [
+      _field(
+        _city,
+        'City',
+        icon: Icons.location_city_outlined,
+        validator: (value) => _required(value, maximum: 100),
+      ),
+
+      _field(_barangay, 'Barangay', icon: Icons.location_on_outlined),
+
+      _field(
+        _location,
+        'Complete property address',
+        icon: Icons.home_outlined,
+        lines: 2,
+        validator: (value) => _required(value, maximum: 300),
+      ),
+
+      _field(_school, 'Nearby school', icon: Icons.school_outlined),
+
+      _field(_landmark, 'Nearby landmark', icon: Icons.flag_outlined),
+
+      const Text(
+        'Interactive map pin selection will be added '
+        'during the location and maps phase.',
+        style: TextStyle(color: AppColors.sage, fontSize: 12, height: 1.6),
+      ),
+    ];
+  }
+
+  List<Widget> _pricingInformation() {
+    return [
+      _field(
+        _price,
+        'Monthly rent (PHP)',
+        hint: '3500',
+        icon: Icons.payments_outlined,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        validator: _validPrice,
+      ),
+
+      _field(
+        _totalSlots,
+        'Total capacity',
+        icon: Icons.groups_outlined,
+        keyboardType: TextInputType.number,
+        validator: (value) => _integer(value, minimum: 1),
+      ),
+
+      _field(
+        _availableSlots,
+        'Available spaces',
+        icon: Icons.meeting_room_outlined,
+        keyboardType: TextInputType.number,
+        validator: (value) {
+          final error = _integer(value);
+
+          if (error != null) return error;
+
+          final total = int.tryParse(_totalSlots.text.trim());
+
+          final available = int.tryParse(value?.trim() ?? '');
+
+          if (total != null && available != null && available > total) {
+            return 'Cannot exceed total capacity';
+          }
+
+          return null;
+        },
+      ),
+
+      _field(
+        _minimumStay,
+        'Minimum stay (months)',
+        icon: Icons.calendar_month_outlined,
+        keyboardType: TextInputType.number,
+        validator: (value) => _integer(value, minimum: 1, maximum: 120),
+      ),
+
+      TextFormField(
+        controller: _availableFrom,
+        enabled: !_saving,
+        validator: _validDate,
+        decoration: InputDecoration(
+          labelText: 'Available from (optional)',
+          hintText: 'YYYY-MM-DD',
+          prefixIcon: const Icon(Icons.calendar_today_outlined),
+          suffixIcon: IconButton(
+            tooltip: 'Select date',
+            onPressed: _saving ? null : _pickDate,
+            icon: const Icon(Icons.date_range_rounded),
+          ),
+        ),
+      ),
+
+      const SizedBox(height: 20),
+
+      const Text(
+        'Available spaces are currently maintained manually. '
+        'Automatic availability updates will be introduced '
+        'with booking management.',
+        style: TextStyle(color: AppColors.sage, fontSize: 12, height: 1.6),
+      ),
+    ];
+  }
+
+  List<Widget> _amenitiesInformation() {
+    final amenities = {..._amenityOptions, ..._selectedAmenities}.toList();
+
+    return [
+      _dropdown('Gender policy', _gender, _genderOptions, (value) {
+        setState(() => _gender = value);
+      }),
+
+      _dropdown('Utilities', _utilities, _utilityOptions, (value) {
+        setState(() => _utilities = value);
+      }),
+
+      Text('Property amenities', style: AppTheme.editorial(fontSize: 24)),
+
+      const SizedBox(height: 8),
+
+      Text(
+        '${_selectedAmenities.length} selected',
+        style: const TextStyle(color: AppColors.sage, fontSize: 12),
+      ),
+
+      const SizedBox(height: 18),
+
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: amenities.map((amenity) {
+          final selected = _selectedAmenities.contains(amenity);
+
+          return FilterChip(
+            label: Text(amenity),
+            selected: selected,
+            selectedColor: AppColors.gold,
+            checkmarkColor: AppColors.background,
+            labelStyle: TextStyle(
+              color: selected ? AppColors.background : AppColors.ivory,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+            onSelected: _saving
+                ? null
+                : (value) {
+                    if (value && _selectedAmenities.length >= 100) {
+                      _message('Amenity limit reached.');
+                      return;
+                    }
+
+                    setState(() {
+                      if (value) {
+                        _selectedAmenities.add(amenity);
+                      } else {
+                        _selectedAmenities.remove(amenity);
+                      }
+                    });
+                  },
+          );
+        }).toList(),
+      ),
+
+      const SizedBox(height: 24),
+
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _customAmenity,
+              enabled: !_saving,
+              decoration: const InputDecoration(labelText: 'Custom amenity'),
+              onSubmitted: (_) => _addAmenity(),
+            ),
+          ),
+
+          const SizedBox(width: 10),
+
+          Material(
+            color: AppColors.gold,
+            borderRadius: BorderRadius.circular(16),
+            child: IconButton(
+              tooltip: 'Add custom amenity',
+              onPressed: _saving ? null : _addAmenity,
+              icon: const Icon(Icons.add_rounded, color: AppColors.background),
+            ),
+          ),
+        ],
+      ),
+
+      const SizedBox(height: 28),
+
+      Text('House rules', style: AppTheme.editorial(fontSize: 24)),
+
+      const SizedBox(height: 14),
+
+      _field(
+        _rules,
+        'Enter one rule per line',
+        hint: 'No smoking\nRespect quiet hours\nKeep shared areas clean',
+        lines: 5,
+        validator: (_) {
+          if (_splitRules().length > 100) {
+            return 'Maximum 100 house rules';
+          }
+
+          return null;
+        },
+      ),
+    ];
+  }
+
+  List<Widget> _mediaInformation() {
+    return [
+      _imagePreview(),
+
+      const SizedBox(height: 20),
+
+      _field(
+        _imageUrl,
+        'Property image URL',
+        hint: 'https://...',
+        icon: Icons.image_outlined,
+        keyboardType: TextInputType.url,
+        validator: _validUrl,
+      ),
+
+      PremiumButton(
+        label: 'Preview photograph',
+        icon: Icons.visibility_outlined,
+        outlined: true,
+        onPressed: _saving ? null : _updatePreview,
+      ),
+
+      const SizedBox(height: 24),
+
+      _field(
+        _videoUrl,
+        'Property video URL',
+        hint: 'https://...',
+        icon: Icons.video_library_outlined,
+        keyboardType: TextInputType.url,
+        validator: _validUrl,
+      ),
+
+      const Text(
+        'Direct photo and video uploads will be '
+        'implemented in the media storage phase.',
+        style: TextStyle(color: AppColors.sage, fontSize: 12, height: 1.6),
+      ),
+
+      const SizedBox(height: 30),
+
+      const Divider(),
+
+      const SizedBox(height: 24),
+
+      _review(),
+    ];
+  }
+
+  Widget _imagePreview() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: AspectRatio(
+        aspectRatio: 1.65,
+        child: _previewUrl.isEmpty || _validUrl(_previewUrl) != null
+            ? _mediaPlaceholder()
+            : CachedNetworkImage(
+                imageUrl: _previewUrl,
+                fit: BoxFit.cover,
+                placeholder: (_, _) {
+                  return const PremiumSkeleton(height: 240, radius: 0);
+                },
+                errorWidget: (_, _, _) {
+                  return _mediaPlaceholder(failed: true);
+                },
+              ),
+      ),
+    );
+  }
+
+  Widget _mediaPlaceholder({bool failed = false}) {
+    return Container(
+      decoration: const BoxDecoration(gradient: AppColors.emeraldGradient),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            failed
+                ? Icons.broken_image_outlined
+                : Icons.add_photo_alternate_outlined,
+            color: AppColors.gold,
+            size: 56,
+          ),
+
+          const SizedBox(height: 14),
+
+          Text(
+            failed
+                ? 'Unable to load photograph'
+                : 'Property photograph preview',
+            style: const TextStyle(color: AppColors.sage, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _review() {
+    final price = double.tryParse(_price.text.trim());
+
+    final formattedPrice = price == null || !price.isFinite
+        ? 'Not specified'
+        : NumberFormat.currency(
+            locale: 'en_PH',
+            symbol: '₱',
+            decimalDigits: 0,
+          ).format(price);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('LISTING SUMMARY', style: AppTheme.eyebrow()),
+
+        const SizedBox(height: 12),
+
+        Text(
+          _title.text.trim().isEmpty ? 'Your property' : _title.text.trim(),
+          style: AppTheme.editorial(fontSize: 30),
+        ),
+
+        const SizedBox(height: 20),
+
+        _reviewRow('Property type', _type),
+
+        _reviewRow('Location', _location.text.trim()),
+
+        _reviewRow('Monthly rent', formattedPrice),
+
+        _reviewRow('Total capacity', _totalSlots.text),
+
+        _reviewRow('Available spaces', _availableSlots.text),
+
+        _reviewRow('Amenities', '${_selectedAmenities.length} selected'),
+
+        _reviewRow(
+          'Listing status',
+          widget.room?.isPublished == true ? 'Published' : 'Draft',
+        ),
+
+        const SizedBox(height: 20),
+
+        Text(
+          _editing
+              ? 'Your existing publication status will be preserved.'
+              : 'Your new property will be saved as a draft. '
+                    'You can publish it from property management.',
+          style: const TextStyle(
+            color: AppColors.champagne,
+            height: 1.7,
+            fontSize: 13,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _reviewRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: AppColors.sage, fontSize: 13),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Text(
+              value.isEmpty ? 'Not specified' : value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                color: AppColors.ivory,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bottomActions() {
+    return Material(
+      color: AppColors.surface,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 850),
+              child: Row(
+                children: [
+                  if (_step > 0) ...[
+                    Expanded(
+                      child: PremiumButton(
+                        label: 'Previous',
+                        outlined: true,
+                        icon: Icons.arrow_back_rounded,
+                        onPressed: _saving ? null : _previous,
+                      ),
+                    ),
+
+                    const SizedBox(width: 12),
+                  ],
+
+                  Expanded(
+                    flex: 2,
+                    child: PremiumButton(
+                      label: _step == 4
+                          ? (_editing ? 'Save changes' : 'Create draft')
+                          : 'Continue',
+                      icon: _step == 4
+                          ? Icons.save_outlined
+                          : Icons.arrow_forward_rounded,
+                      loading: _saving,
+                      onPressed: _saving || !_canManage ? null : _next,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+========================================
+FILE: lib\features\admin\admin_dashboard.dart
+========================================
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/security/rbac.dart';
+import '../../models/app_user.dart';
+import '../../services/auth_service.dart';
+
+import '../../shared/widgets/premium_background.dart';
+import '../../shared/widgets/premium_navigation.dart';
+import '../../shared/widgets/premium_button.dart';
+import '../../shared/widgets/glass_panel.dart';
+
+import 'admin_statistics_panel.dart';
+import 'admin_users_screen.dart';
+import 'admin_verification_screen.dart';
+
+class _AdminModule {
+  final String id;
+  final String title;
+  final String label;
+  final String description;
+  final IconData icon;
+  final Permission? permission;
+
+  const _AdminModule({
+    required this.id,
+    required this.title,
+    required this.label,
+    required this.description,
+    required this.icon,
+    this.permission,
+  });
+}
+
+class AdminDashboard extends StatefulWidget {
+  final AppUser user;
+
+  const AdminDashboard({super.key, required this.user});
+
+  @override
+  State<AdminDashboard> createState() => _AdminDashboardState();
+}
+
+class _AdminDashboardState extends State<AdminDashboard> {
+  String _selectedPage = 'overview';
+
+  bool _loggingOut = false;
+
+  bool get _superAdmin => widget.user.role == UserRole.superAdmin;
+
+  String get _roleTitle =>
+      _superAdmin ? 'Super Administrator' : 'Administrator';
+
+  static const _allModules = [
+    _AdminModule(
+      id: 'overview',
+      title: 'Platform Overview',
+      label: 'Overview',
+      description: 'Your platform management workspace.',
+      icon: Icons.dashboard_outlined,
+    ),
+    _AdminModule(
+      id: 'users',
+      title: 'User Management',
+      label: 'Users',
+      description: 'Manage registered renters and property owners.',
+      icon: Icons.people_outline,
+      permission: Permission.manageUsers,
+    ),
+    _AdminModule(
+      id: 'verification',
+      title: 'Owner Verification',
+      label: 'Verify',
+      description: 'Review property owner verification applications.',
+      icon: Icons.verified_user_outlined,
+      permission: Permission.verifyOwners,
+    ),
+    _AdminModule(
+      id: 'properties',
+      title: 'Property Moderation',
+      label: 'Listings',
+      description: 'Review and moderate marketplace properties.',
+      icon: Icons.apartment_outlined,
+      permission: Permission.moderateProperties,
+    ),
+    _AdminModule(
+      id: 'audit',
+      title: 'Audit Logs',
+      label: 'Audit',
+      description: 'Monitor administrative activity and changes.',
+      icon: Icons.history,
+      permission: Permission.viewAuditLogs,
+    ),
+    _AdminModule(
+      id: 'roles',
+      title: 'Role Management',
+      label: 'Roles',
+      description: 'Manage authorized administrative roles.',
+      icon: Icons.security,
+      permission: Permission.assignRoles,
+    ),
+    _AdminModule(
+      id: 'profile',
+      title: 'Administrator Profile',
+      label: 'Profile',
+      description: 'Manage your administrative account.',
+      icon: Icons.person_outline,
+    ),
+  ];
+
+  List<_AdminModule> get _modules {
+    return _allModules.where((module) {
+      final permission = module.permission;
+
+      return permission == null || RBAC.hasPermission(widget.user, permission);
+    }).toList();
+  }
+
+  String get _initials {
+    final names = widget.user.fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((name) => name.isNotEmpty)
+        .take(2);
+
+    final initials = names.map((name) => name[0].toUpperCase()).join();
+
+    return initials.isEmpty ? 'A' : initials;
+  }
+
+  void _navigate(String page) {
+    final allowed = _modules.any((module) => module.id == page);
+
+    if (!allowed) return;
+
+    setState(() => _selectedPage = page);
+  }
+
+  Future<void> _logout() async {
+    if (_loggingOut) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          icon: const Icon(Icons.logout, color: AppColors.gold, size: 38),
+          title: const Text('Sign out?'),
+          content: const Text('You will return to the VRent login portal.'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Sign out'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || confirmed != true) return;
+
+    setState(() => _loggingOut = true);
+
+    try {
+      await AuthService().logout();
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Unable to sign out.')));
+    } finally {
+      if (mounted) {
+        setState(() => _loggingOut = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final authorized =
+        !widget.user.isSuspended &&
+        (widget.user.role == UserRole.admin ||
+            widget.user.role == UserRole.superAdmin);
+
+    if (!authorized) {
+      return Scaffold(
+        body: PremiumBackground(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: GlassPanel(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.lock_outline,
+                      size: 56,
+                      color: AppColors.gold,
+                    ),
+                    const SizedBox(height: 20),
+                    Text('Access restricted', style: AppTheme.editorial()),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'An authorized administrative '
+                      'account is required.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    PremiumButton(
+                      label: 'Sign out',
+                      icon: Icons.logout,
+                      loading: _loggingOut,
+                      onPressed: _loggingOut ? null : _logout,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final modules = _modules;
+
+    final selected = modules.firstWhere(
+      (module) => module.id == _selectedPage,
+      orElse: () => modules.first,
+    );
+
+    final mobileModules = modules
+        .where(
+          (module) => [
+            'overview',
+            'users',
+            'verification',
+            'properties',
+            'profile',
+          ].contains(module.id),
+        )
+        .toList();
+
+    final mobileIndex = mobileModules.indexWhere(
+      (module) => module.id == selected.id,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= 900;
+
+        return Scaffold(
+          body: PremiumBackground(
+            child: SafeArea(
+              bottom: false,
+              child: desktop
+                  ? Row(
+                      children: [
+                        PremiumSidebar(
+                          portal: _superAdmin
+                              ? 'Super Admin Portal'
+                              : 'Administration',
+                          userName: widget.user.fullName,
+                          items: modules
+                              .map(
+                                (module) => PremiumNavItem(
+                                  label: module.title,
+                                  icon: module.icon,
+                                ),
+                              )
+                              .toList(),
+                          selectedIndex: modules.indexOf(selected),
+                          onChanged: (index) {
+                            _navigate(modules[index].id);
+                          },
+                          onLogout: _logout,
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              _header(selected, desktop: true),
+                              Expanded(child: _buildPage(selected)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        _header(selected, desktop: false),
+                        Expanded(child: _buildPage(selected)),
+                        PremiumNavigation(
+                          items: mobileModules
+                              .map(
+                                (module) => PremiumNavItem(
+                                  label: module.label,
+                                  icon: module.icon,
+                                ),
+                              )
+                              .toList(),
+                          selectedIndex: mobileIndex < 0 ? 0 : mobileIndex,
+                          onChanged: (index) {
+                            _navigate(mobileModules[index].id);
+                          },
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _header(_AdminModule selected, {required bool desktop}) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: desktop ? 28 : 18,
+        vertical: 16,
+      ),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  desktop ? selected.title : 'VRent.',
+                  style: AppTheme.editorial(
+                    fontSize: desktop ? 27 : 32,
+                    color: desktop ? AppColors.ivory : AppColors.gold,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  _superAdmin ? 'SUPER ADMIN PORTAL' : 'ADMINISTRATION PORTAL',
+                  style: AppTheme.eyebrow(),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Management menu',
+            onPressed: _showWorkspaceMenu,
+            icon: const Icon(Icons.grid_view_rounded, color: AppColors.gold),
+          ),
+          const SizedBox(width: 8),
+          Material(
+            color: AppColors.elevated,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => _navigate('profile'),
+              child: CircleAvatar(
+                radius: 22,
+                backgroundColor: Colors.transparent,
+                child: Text(
+                  _initials,
+                  style: const TextStyle(
+                    color: AppColors.gold,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showWorkspaceMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(
+                'Management workspace',
+                style: AppTheme.editorial(fontSize: 28),
+              ),
+              const SizedBox(height: 20),
+              ..._modules.map(
+                (module) => ListTile(
+                  leading: Icon(module.icon, color: AppColors.gold),
+                  title: Text(module.title),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _navigate(module.id);
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPage(_AdminModule module) {
+    final permission = module.permission;
+
+    if (permission != null && !RBAC.hasPermission(widget.user, permission)) {
+      return const Center(child: Text('Access denied.'));
+    }
+
+    switch (module.id) {
+      case 'overview':
+        return _overview();
+
+      case 'users':
+        return AdminUsersScreen(user: widget.user);
+
+      case 'verification':
+        return AdminVerificationScreen(user: widget.user);
+
+      case 'profile':
+        return _profile();
+
+      default:
+        return _modulePage(module);
+    }
+  }
+
+  Widget _pageContainer(List<Widget> children, {double maximumWidth = 1450}) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 850;
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(wide ? 32 : 18),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maximumWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _overview() {
+    return _pageContainer([
+      Text('ADMINISTRATION COLLECTION', style: AppTheme.eyebrow()),
+      const SizedBox(height: 12),
+      Text('Platform overview.', style: AppTheme.editorial(fontSize: 42)),
+      const SizedBox(height: 12),
+      const Text(
+        'Monitor, manage and protect your '
+        'VRent rental community.',
+        style: TextStyle(color: AppColors.sage, height: 1.6),
+      ),
+      const SizedBox(height: 26),
+
+      _welcomeBanner(),
+
+      const SizedBox(height: 28),
+
+      _statistics(),
+
+      const SizedBox(height: 28),
+
+      Text('Management workspace', style: AppTheme.editorial(fontSize: 30)),
+      const SizedBox(height: 10),
+      const Text(
+        'Administrative modules available to your role.',
+        style: TextStyle(color: AppColors.sage),
+      ),
+      const SizedBox(height: 20),
+
+      _moduleGrid(),
+
+      const SizedBox(height: 30),
+
+      _securityPanel(),
+
+      const SizedBox(height: 30),
+    ]);
+  }
+
+  Widget _welcomeBanner() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: AppColors.emeraldGradient,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              color: AppColors.gold.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Icon(
+              _superAdmin
+                  ? Icons.security
+                  : Icons.admin_panel_settings_outlined,
+              color: AppColors.gold,
+              size: 36,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Welcome, ${widget.user.fullName}.',
+            style: AppTheme.editorial(fontSize: 32),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _roleTitle,
+            style: const TextStyle(
+              color: AppColors.champagne,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Your authorized management modules '
+            'are available from this workspace.',
+            style: TextStyle(color: AppColors.sage, height: 1.6),
+          ),
+          const SizedBox(height: 20),
+          _statusChip(
+            'Administrative role',
+            AppColors.success,
+            Icons.shield_outlined,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statistics() {
+    return const AdminStatisticsPanel();
+  }
+
+  Widget _moduleGrid() {
+    final modules = _modules
+        .where((module) => module.id != 'overview' && module.id != 'profile')
+        .toList();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 750 ? 2 : 1;
+
+        const spacing = 16.0;
+
+        final width =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: modules
+              .map(
+                (module) => SizedBox(width: width, child: _moduleCard(module)),
+              )
+              .toList(),
+        );
+      },
+    );
+  }
+
+  Widget _moduleCard(_AdminModule module) {
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _navigate(module.id),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.elevated,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(module.icon, color: AppColors.gold, size: 28),
+                  ),
+                  const Spacer(),
+                  const Icon(
+                    Icons.arrow_outward_rounded,
+                    color: AppColors.gold,
+                    size: 20,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Text(module.title, style: AppTheme.editorial(fontSize: 24)),
+              const SizedBox(height: 10),
+              Text(
+                module.description,
+                style: const TextStyle(color: AppColors.sage, height: 1.6),
+              ),
+              const SizedBox(height: 20),
+              _statusChip(
+                'Integration pending',
+                AppColors.warning,
+                Icons.schedule,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _securityPanel() {
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.shield_outlined, color: AppColors.gold, size: 32),
+          const SizedBox(height: 16),
+          Text('Access & security', style: AppTheme.editorial(fontSize: 27)),
+          const SizedBox(height: 20),
+          _securityItem('Role-based navigation', 'Enabled', AppColors.success),
+          const Divider(),
+          _securityItem(
+            'Administrative read access',
+            'Requires verification',
+            AppColors.warning,
+          ),
+          const Divider(),
+          _securityItem(
+            'Administrative audit logging',
+            'Pending',
+            AppColors.warning,
+          ),
+          const Divider(),
+          _securityItem(
+            'Role management',
+            _superAdmin ? 'Integration pending' : 'Restricted',
+            AppColors.warning,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _securityItem(String title, String status, Color color) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(child: Text(title)),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              status,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusChip(String label, Color color, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modulePage(_AdminModule module) {
+    final permission = module.permission;
+
+    if (permission != null && !RBAC.hasPermission(widget.user, permission)) {
+      return const Center(child: Text('Access denied.'));
+    }
+
+    return _pageContainer([
+      Text('MANAGEMENT WORKSPACE', style: AppTheme.eyebrow()),
+      const SizedBox(height: 12),
+      Text(module.title, style: AppTheme.editorial(fontSize: 38)),
+      const SizedBox(height: 12),
+      Text(
+        module.description,
+        style: const TextStyle(color: AppColors.sage, height: 1.6),
+      ),
+      const SizedBox(height: 28),
+      GlassPanel(
+        child: Column(
+          children: [
+            Container(
+              width: 110,
+              height: 110,
+              decoration: const BoxDecoration(
+                gradient: AppColors.emeraldGradient,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(module.icon, color: AppColors.gold, size: 48),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Workspace prepared.',
+              textAlign: TextAlign.center,
+              style: AppTheme.editorial(fontSize: 30),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'This module is awaiting secure '
+              'Firebase integration. No administrative '
+              'changes can be made yet.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.sage, height: 1.7),
+            ),
+            const SizedBox(height: 24),
+            PremiumButton(
+              label: 'Return to overview',
+              icon: Icons.arrow_back_rounded,
+              outlined: true,
+              onPressed: () => _navigate('overview'),
+            ),
+          ],
+        ),
+      ),
+    ]);
+  }
+
+  Widget _profile() {
+    return _pageContainer([
+      Text('ADMINISTRATIVE ACCOUNT', style: AppTheme.eyebrow()),
+      const SizedBox(height: 12),
+      Text('Your profile.', style: AppTheme.editorial(fontSize: 40)),
+      const SizedBox(height: 26),
+
+      Container(
+        padding: const EdgeInsets.all(28),
+        decoration: BoxDecoration(
+          gradient: AppColors.emeraldGradient,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: AppColors.gold),
+        ),
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 46,
+              backgroundColor: AppColors.elevated,
+              child: Text(
+                _initials,
+                style: AppTheme.editorial(fontSize: 34, color: AppColors.gold),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              widget.user.fullName,
+              textAlign: TextAlign.center,
+              style: AppTheme.editorial(fontSize: 30),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _roleTitle,
+              style: const TextStyle(color: AppColors.champagne),
+            ),
+            const SizedBox(height: 18),
+            _statusChip(
+              'Administrative account',
+              AppColors.success,
+              Icons.shield_outlined,
+            ),
+          ],
+        ),
+      ),
+
+      const SizedBox(height: 24),
+
+      GlassPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Account information',
+              style: AppTheme.editorial(fontSize: 26),
+            ),
+            const SizedBox(height: 16),
+            _profileItem(
+              Icons.person_outline,
+              'Full name',
+              widget.user.fullName,
+            ),
+            const Divider(),
+            _profileItem(
+              Icons.email_outlined,
+              'Email address',
+              widget.user.email,
+            ),
+            const Divider(),
+            _profileItem(Icons.security, 'Account role', _roleTitle),
+            const Divider(),
+            _profileItem(
+              Icons.check_circle_outline,
+              'Account status',
+              widget.user.isSuspended ? 'Suspended' : 'Active',
+            ),
+          ],
+        ),
+      ),
+
+      const SizedBox(height: 24),
+
+      GlassPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Authorized permissions',
+              style: AppTheme.editorial(fontSize: 26),
+            ),
+            const SizedBox(height: 18),
+            ..._modules
+                .where((module) => module.permission != null)
+                .map(
+                  (module) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.check_circle_outline,
+                      color: AppColors.success,
+                    ),
+                    title: Text(module.title),
+                    subtitle: const Text('Application role permission'),
+                  ),
+                ),
+          ],
+        ),
+      ),
+
+      const SizedBox(height: 24),
+
+      PremiumButton(
+        label: 'Sign out',
+        icon: Icons.logout,
+        outlined: true,
+        loading: _loggingOut,
+        onPressed: _loggingOut ? null : _logout,
+      ),
+
+      const SizedBox(height: 30),
+    ], maximumWidth: 760);
+  }
+
+  Widget _profileItem(IconData icon, String title, String value) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: AppColors.gold),
+      title: Text(
+        title,
+        style: const TextStyle(color: AppColors.sage, fontSize: 12),
+      ),
+      subtitle: Text(
+        value,
+        style: const TextStyle(
+          color: AppColors.ivory,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+========================================
+FILE: lib\core\security\rbac.dart
+========================================
+
+import '../../models/app_user.dart';
+
+enum Permission {
+  browseProperties,
+  saveProperties,
+  bookRoom,
+  manageProperties,
+  manageBookings,
+  manageTenants,
+  verifyOwners,
+  moderateProperties,
+  manageUsers,
+  assignRoles,
+  viewAuditLogs,
+}
+
+class RBAC {
+  RBAC._();
+
+  static const Map<UserRole, Set<Permission>> permissions = {
+    UserRole.renter: {
+      Permission.browseProperties,
+      Permission.saveProperties,
+      Permission.bookRoom,
+    },
+    UserRole.owner: {
+      Permission.browseProperties,
+      Permission.manageProperties,
+      Permission.manageBookings,
+      Permission.manageTenants,
+    },
+    UserRole.admin: {
+      Permission.browseProperties,
+      Permission.verifyOwners,
+      Permission.moderateProperties,
+      Permission.manageUsers,
+      Permission.viewAuditLogs,
+    },
+    UserRole.superAdmin: {
+      Permission.browseProperties,
+      Permission.verifyOwners,
+      Permission.moderateProperties,
+      Permission.manageUsers,
+      Permission.assignRoles,
+      Permission.viewAuditLogs,
+    },
+  };
+
+  static bool hasPermission(AppUser user, Permission permission) {
+    if (user.isSuspended) return false;
+
+    if (user.role == UserRole.owner &&
+        !user.isVerified &&
+        permission == Permission.manageProperties) {
+      return false;
+    }
+
+    return permissions[user.role]?.contains(permission) ?? false;
+  }
+}
+
+========================================
+FILE: firestore.rules
+========================================
+
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // AUTHENTICATION
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn()
+        && request.auth.uid == uid;
+    }
+
+    function emailVerified() {
+      return signedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    function userExists() {
+      return signedIn()
+        && exists(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        );
+    }
+
+    function currentUser() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data;
+    }
+
+    function activeUser() {
+      return emailVerified()
+        && userExists()
+        && currentUser().isSuspended == false;
+    }
+
+    // ROLE-BASED ACCESS CONTROL
+
+    function isRenter() {
+      return activeUser()
+        && currentUser().role == 'renter';
+    }
+
+    function isOwner() {
+      return activeUser()
+        && currentUser().role == 'owner';
+    }
+
+    function isVerifiedOwner() {
+      return isOwner()
+        && currentUser().isVerified == true;
+    }
+
+    function isAdmin() {
+      return activeUser()
+        && currentUser().role in [
+          'admin',
+          'super_admin'
+        ];
+    }
+
+    function isSuperAdmin() {
+      return activeUser()
+        && currentUser().role == 'super_admin';
+    }
+
+
+function validSuspensionUpdate(uid) {
+  let before = resource.data;
+  let after = request.resource.data;
+
+  return isAdmin()
+
+    && uid != request.auth.uid
+
+    && before.role in ['renter', 'owner']
+
+    && after.diff(before)
+      .affectedKeys()
+      .hasOnly([
+        'isSuspended',
+        'lastAdminActionId'
+      ])
+
+    && after.isSuspended is bool
+
+    && after.isSuspended != before.isSuspended
+
+    && after.lastAdminActionId is string
+
+    && after.lastAdminActionId.matches(
+      '[A-Za-z0-9]{20}'
+    )
+
+    && validSuspensionAudit(uid);
+}
+
+function validSuspensionAudit(uid) {
+  let logId =
+    request.resource.data.lastAdminActionId;
+
+  let logPath =
+    /databases/$(database)/documents/audit_logs/$(logId);
+
+  let log = getAfter(logPath).data;
+
+  return !exists(logPath)
+
+    && existsAfter(logPath)
+
+    && log.actorId == request.auth.uid
+
+    && log.targetId == uid
+
+    && log.targetType == 'user'
+
+    && log.previousStatus ==
+      resource.data.isSuspended
+
+    && log.newStatus ==
+      request.resource.data.isSuspended
+
+    && log.action == (
+      request.resource.data.isSuspended
+        ? 'USER_SUSPENDED'
+        : 'USER_REACTIVATED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+function validAuditCreation(logId) {
+  let log = request.resource.data;
+
+  let targetPath =
+    /databases/$(database)/documents/users/$(log.targetId);
+
+  let before = get(targetPath).data;
+  let after = getAfter(targetPath).data;
+
+  return isAdmin()
+
+    && log.keys().hasAll([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.keys().hasOnly([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.actorId == request.auth.uid
+
+    && log.actorName == currentUser().fullName
+
+    && log.actorRole == currentUser().role
+
+    && log.targetId is string
+
+    && log.targetId != request.auth.uid
+
+    && log.targetType == 'user'
+
+    && log.description is string
+
+    && log.description.size() >= 5
+
+    && log.description.size() <= 500
+
+    && log.previousStatus is bool
+
+    && log.newStatus is bool
+
+    && log.previousStatus != log.newStatus
+
+    && before.role in ['renter', 'owner']
+
+    && before.isSuspended == log.previousStatus
+
+    && after.isSuspended == log.newStatus
+
+    && after.lastAdminActionId == logId
+
+    && after.diff(before)
+      .affectedKeys()
+      .hasOnly([
+        'isSuspended',
+        'lastAdminActionId'
+      ])
+
+    && log.action == (
+      log.newStatus
+        ? 'USER_SUSPENDED'
+        : 'USER_REACTIVATED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+    // PROPERTY VALIDATION
+
+    function validRoom(data) {
+      return data.keys().hasAll([
+        'title',
+        'type',
+        'location',
+        'city',
+        'barangay',
+        'nearSchool',
+        'landmark',
+        'distanceKm',
+        'walkingMinutes',
+        'genderPolicy',
+        'utilitiesIncluded',
+        'price',
+        'amenities',
+        'tags',
+        'slotsAvailable',
+        'totalSlots',
+        'availableFrom',
+        'minimumStayMonths',
+        'ownerId',
+        'ownerName',
+        'ownerVerified',
+        'description',
+        'rules',
+        'imageUrl',
+        'videoUrl',
+        'latitude',
+        'longitude',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+
+      && data.keys().hasOnly([
+        'title',
+        'type',
+        'location',
+        'city',
+        'barangay',
+        'nearSchool',
+        'landmark',
+        'distanceKm',
+        'walkingMinutes',
+        'genderPolicy',
+        'utilitiesIncluded',
+        'price',
+        'amenities',
+        'tags',
+        'slotsAvailable',
+        'totalSlots',
+        'availableFrom',
+        'minimumStayMonths',
+        'ownerId',
+        'ownerName',
+        'ownerVerified',
+        'description',
+        'rules',
+        'imageUrl',
+        'videoUrl',
+        'latitude',
+        'longitude',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+
+      && data.title is string
+      && data.title.size() >= 1
+      && data.title.size() <= 150
+
+      && data.location is string
+      && data.location.size() >= 1
+      && data.location.size() <= 300
+
+      && data.city is string
+      && data.city.size() >= 1
+      && data.city.size() <= 100
+
+      && data.type in [
+        'Shared Room',
+        'Studio',
+        'Dormitory Bed',
+        'Private Room'
+      ]
+
+      && data.price is number
+      && data.price > 0
+      && data.price <= 1000000
+
+      && data.totalSlots is int
+      && data.totalSlots > 0
+      && data.totalSlots <= 10000
+
+      && data.slotsAvailable is int
+      && data.slotsAvailable >= 0
+      && data.slotsAvailable <= data.totalSlots
+
+      && data.minimumStayMonths is int
+      && data.minimumStayMonths >= 1
+      && data.minimumStayMonths <= 120
+
+      && data.description is string
+      && data.description.size() <= 10000
+
+      && data.amenities is list
+      && data.amenities.size() <= 100
+
+      && data.tags is list
+      && data.tags.size() <= 100
+
+      && data.rules is list
+      && data.rules.size() <= 100
+
+      && data.ownerId is string
+      && data.ownerName is string
+      && data.ownerVerified == true
+
+      && data.barangay is string
+      && data.nearSchool is string
+      && data.landmark is string
+      && data.distanceKm is number
+      && data.distanceKm >= 0
+      && data.walkingMinutes is int
+      && data.walkingMinutes >= 0
+
+      && data.genderPolicy in [
+        'Mixed',
+        'Male Only',
+        'Female Only'
+      ]
+
+      && data.utilitiesIncluded in [
+        'Included',
+        'Submetered',
+        'Water Included',
+        'Electricity Included',
+        'Not Included'
+      ]
+
+      && data.availableFrom is string
+
+      && data.imageUrl is string
+      && data.imageUrl.size() <= 2000
+      && (
+        data.imageUrl == ''
+        || data.imageUrl.matches('https://.+')
+      )
+
+      && data.videoUrl is string
+      && data.videoUrl.size() <= 2000
+      && (
+        data.videoUrl == ''
+        || data.videoUrl.matches('https://.+')
+      )
+
+      && data.latitude is number
+      && data.latitude >= -90
+      && data.latitude <= 90
+
+      && data.longitude is number
+      && data.longitude >= -180
+      && data.longitude <= 180
+
+      && data.isPublished is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // USER ACCOUNTS
+
+
+function validOwnerVerificationUpdate(uid) {
+  let before = resource.data;
+  let after = request.resource.data;
+
+  return isAdmin()
+
+    && uid != request.auth.uid
+
+    && before.role == 'owner'
+
+    && after.diff(before)
+      .affectedKeys()
+      .hasOnly([
+        'isVerified',
+        'lastAdminActionId'
+      ])
+
+    && after.isVerified is bool
+
+    && before.isVerified != after.isVerified
+
+    && (
+      after.isVerified == false
+      || before.isSuspended == false
+    )
+
+    && after.lastAdminActionId is string
+
+    && after.lastAdminActionId.matches(
+      '[A-Za-z0-9]{20}'
+    )
+
+    && validOwnerVerificationAudit(uid);
+}
+
+function validOwnerVerificationAudit(uid) {
+  let logId =
+    request.resource.data.lastAdminActionId;
+
+  let logPath =
+    /databases/$(database)/documents/audit_logs/$(logId);
+
+  let log = getAfter(logPath).data;
+
+  return !exists(logPath)
+
+    && existsAfter(logPath)
+
+    && log.actorId == request.auth.uid
+
+    && log.targetId == uid
+
+    && log.targetType == 'user'
+
+    && log.previousStatus ==
+      resource.data.isVerified
+
+    && log.newStatus ==
+      request.resource.data.isVerified
+
+    && log.action == (
+      request.resource.data.isVerified
+        ? 'OWNER_VERIFIED'
+        : 'OWNER_VERIFICATION_REVOKED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+function validVerificationAuditCreation(logId) {
+  let log = request.resource.data;
+
+  let targetPath =
+    /databases/$(database)/documents/users/$(log.targetId);
+
+  let before = get(targetPath).data;
+
+  let after = getAfter(targetPath).data;
+
+  return isAdmin()
+
+    && log.keys().hasAll([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.keys().hasOnly([
+      'actorId',
+      'actorName',
+      'actorRole',
+      'action',
+      'targetId',
+      'targetType',
+      'description',
+      'previousStatus',
+      'newStatus',
+      'createdAt'
+    ])
+
+    && log.actorId == request.auth.uid
+
+    && log.actorName == currentUser().fullName
+
+    && log.actorRole == currentUser().role
+
+    && log.targetId is string
+
+    && log.targetId != request.auth.uid
+
+    && log.targetType == 'user'
+
+    && log.description is string
+
+    && log.description.size() >= 5
+
+    && log.description.size() <= 500
+
+    && log.previousStatus is bool
+
+    && log.newStatus is bool
+
+    && log.previousStatus != log.newStatus
+
+    && before.role == 'owner'
+
+    && before.isVerified == log.previousStatus
+
+    && after.isVerified == log.newStatus
+
+    && (
+      log.newStatus == false
+      || before.isSuspended == false
+    )
+
+    && after.lastAdminActionId == logId
+
+    && after.diff(before)
+      .affectedKeys()
+      .hasOnly([
+        'isVerified',
+        'lastAdminActionId'
+      ])
+
+    && log.action == (
+      log.newStatus
+        ? 'OWNER_VERIFIED'
+        : 'OWNER_VERIFICATION_REVOKED'
+    )
+
+    && log.createdAt == request.time;
+}
+
+
+    match /users/{uid} {
+
+allow list: if isAdmin();
+
+ allow create: if validAuditCreation(logId)
+    || validVerificationAuditCreation(logId);
+
+      allow update, delete: if false;
+}
+
+        && request.resource.data.keys().hasAll([
+          'uid',
+          'fullName',
+          'email',
+          'role',
+          'isVerified',
+          'isSuspended',
+          'createdAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'role',
+          'isVerified',
+          'isSuspended',
+          'createdAt'
+        ])
+
+        && request.resource.data.uid == uid
+
+        && request.resource.data.email
+          == request.auth.token.email
+
+        && request.resource.data.fullName is string
+
+        && request.resource.data.fullName.size() >= 2
+
+        && request.resource.data.fullName.size() <= 100
+
+        && request.resource.data.role in [
+          'renter',
+          'owner'
+        ]
+
+        && request.resource.data.isVerified == false
+
+        && request.resource.data.isSuspended == false
+
+        && request.resource.data.createdAt == request.time;
+
+allow get: if isSelf(uid) || isAdmin();
+
+allow list: if isAdmin();
+
+
+
+allow update: if (
+
+  isSelf(uid)
+
+  && activeUser()
+
+  && request.resource.data.diff(resource.data)
+    .affectedKeys()
+    .hasOnly(['fullName'])
+
+  && request.resource.data.fullName is string
+
+  && request.resource.data.fullName.size() >= 2
+
+  && request.resource.data.fullName.size() <= 100
+
+) || validSuspensionUpdate(uid)
+  || validOwnerVerificationUpdate(uid);
+
+
+
+      allow delete: if false;
+
+      // FAVORITES
+
+      match /favorites/{roomId} {
+
+        allow get, list: if isRenter()
+          && isSelf(uid);
+
+        allow create: if isRenter()
+          && isSelf(uid)
+
+          && request.resource.data.keys().hasAll([
+            'roomId',
+            'createdAt'
+          ])
+
+          && request.resource.data.keys().hasOnly([
+            'roomId',
+            'createdAt'
+          ])
+
+          && request.resource.data.roomId == roomId
+
+          && request.resource.data.createdAt
+            == request.time
+
+          && exists(
+            /databases/$(database)/documents/rooms/$(roomId)
+          )
+
+          && get(
+            /databases/$(database)/documents/rooms/$(roomId)
+          ).data.isPublished == true;
+
+        allow delete: if isRenter()
+          && isSelf(uid);
+
+        allow update: if false;
+      }
+    }
+
+    // PROPERTY MANAGEMENT
+
+    match /rooms/{roomId} {
+
+allow get, list: if activeUser()
+  && (
+    isAdmin()
+    || resource.data.isPublished == true
+    || (
+      isOwner()
+      && resource.data.ownerId == request.auth.uid
+    )
+  );
+
+      // Verified owners can create drafts.
+
+      allow create: if isVerifiedOwner()
+
+        && validRoom(request.resource.data)
+
+        && request.resource.data.ownerId
+          == request.auth.uid
+
+        && request.resource.data.ownerName
+          == currentUser().fullName
+
+        && request.resource.data.isPublished == false
+
+        && request.resource.data.createdAt
+          == request.time
+
+        && request.resource.data.updatedAt
+          == request.time;
+
+      // Verified owners can update their own rooms.
+
+      allow update: if isVerifiedOwner()
+
+        && resource.data.ownerId
+          == request.auth.uid
+
+        && request.resource.data.ownerId
+          == resource.data.ownerId
+
+        && request.resource.data.ownerName
+          == currentUser().fullName
+
+        && request.resource.data.createdAt
+          == resource.data.createdAt
+
+        && request.resource.data.updatedAt
+          == request.time
+
+        && validRoom(request.resource.data);
+
+      // Delete only unpublished, unoccupied properties.
+
+      allow delete: if isVerifiedOwner()
+
+        && resource.data.ownerId
+          == request.auth.uid
+
+        && resource.data.isPublished == false
+
+        && resource.data.slotsAvailable
+          == resource.data.totalSlots;
+    }
+
+    // ADMINISTRATIVE AUDIT LOGS
+
+
+match /audit_logs/{logId} {
+
+  allow get, list: if isAdmin();
+
+  allow create: if validAuditCreation(logId);
+
+  allow update, delete: if false;
+}
+
+
+    // DEFAULT DENY
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

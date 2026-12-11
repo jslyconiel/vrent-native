@@ -1,0 +1,34 @@
+match /conversations/{conversationId} {
+
+  // Only active participants can access conversations.
+  allow get, list: if chatActiveUser()
+    && chatIsParticipant(resource.data);
+
+  // Only eligible renters can create property conversations.
+  allow create: if chatCanCreateConversation(conversationId);
+
+  // Disabled until atomic message updates are secured.
+  allow update: if chatValidSendUpdate(conversationId)
+    || chatValidReadUpdate(conversationId);
+
+  // Preserve conversation history.
+  allow delete: if false;
+
+  match /messages/{messageId} {
+
+    // Only conversation participants can read messages.
+    allow get, list: if chatCanAccess(conversationId);
+
+    // Disabled until message transaction rules are ready.
+    allow create: if chatCanSendMessage(conversationId, messageId);
+
+    // Only the recipient can mark a message as read.
+    allow update: if chatCanMarkMessageRead(conversationId, messageId);
+
+    // Prevent deletion of message history.
+    allow delete: if false;
+  }
+}
+
+
+

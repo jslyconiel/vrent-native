@@ -1,0 +1,31 @@
+match /announcements/{announcementId} {
+
+  allow get:
+    if announcementCanRead(
+      announcementId,
+      resource.data
+    );
+
+  allow list:
+    if announcementCanListAsAuthor(resource.data);
+
+  allow create:
+    if announcementValidOwnerCreate()
+      || announcementValidAdminCreate();
+
+  allow update:
+    if announcementValidOwnerDraftUpdate()
+      || announcementValidOwnerArchive()
+      || announcementValidAdminDraftUpdate()
+      || announcementValidAdminArchive()
+      || announcementValidSuperAdminArchive();
+
+  allow delete:
+    if false;
+
+  match /recipients/{recipientId} {
+
+    allow read, write:
+      if false;
+  }
+}

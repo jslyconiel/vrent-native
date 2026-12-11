@@ -1,0 +1,114 @@
+    // ==========================================
+    // PHASE 6 - PROPERTY MEDIA SECURITY
+    // ==========================================
+
+    function mediaUserPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function mediaPropertyPath(propertyId) {
+      return /databases/$(database)/documents/rooms/$(propertyId);
+    }
+
+    function mediaAuthenticated() {
+      return request.auth != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function mediaAccountActive() {
+      return mediaAuthenticated()
+        && exists(mediaUserPath())
+        && get(mediaUserPath()).data.uid == request.auth.uid
+        && get(mediaUserPath()).data.isSuspended == false;
+    }
+
+    function mediaAdministrator() {
+      return mediaAccountActive()
+        && get(mediaUserPath()).data.role in [
+          'admin',
+          'super_admin'
+        ];
+    }
+
+    function mediaPropertyOwner(propertyId) {
+      return mediaAccountActive()
+        && get(mediaUserPath()).data.role == 'owner'
+        && exists(mediaPropertyPath(propertyId))
+        && get(mediaPropertyPath(propertyId)).data.ownerId
+          == request.auth.uid;
+    }
+
+    function mediaPublishedProperty(propertyId) {
+      return exists(mediaPropertyPath(propertyId))
+        && get(mediaPropertyPath(propertyId)).data.isPublished == true
+        && get(mediaPropertyPath(propertyId)).data.get(
+          'isRestricted',
+          false
+        ) == false;
+    }
+
+    function mediaCanViewPublished(propertyId) {
+      return mediaAccountActive()
+        && get(mediaUserPath()).data.role in [
+          'renter',
+          'owner'
+        ]
+        && mediaPublishedProperty(propertyId)
+        && resource.data.status == 'ready';
+    }
+
+    // ==========================================
+    // PROPERTY MEDIA DOCUMENTS
+    // ==========================================
+
+    match /rooms/{propertyId}/media/{mediaId} {
+
+      allow get, list: if
+        mediaAdministrator()
+        || mediaPropertyOwner(propertyId)
+        || mediaCanViewPublished(propertyId);
+
+      // All modifications must use the
+      // authenticated backend API.
+
+      allow create: if false;
+
+      allow update: if false;
+
+      allow delete: if false;
+    }
+
+    // ==========================================
+    // PRIVATE UPLOAD SESSION DOCUMENTS
+    // ==========================================
+
+    match /media_upload_sessions/{sessionId} {
+
+      allow read: if false;
+
+      allow write: if false;
+    }
+
+    // ==========================================
+    // PRIVATE MEDIA QUOTA DOCUMENTS
+    // ==========================================
+
+    match /media_quotas/{propertyId} {
+
+      allow read: if false;
+
+      allow write: if false;
+    }
+
+    // ==========================================
+    // PRIVATE MEDIA CLEANUP QUEUE
+    // ==========================================
+
+    match /media_cleanup_queue/{taskId} {
+
+      allow read: if false;
+
+      allow write: if false;
+    }
+
+    // END PHASE 6 PROPERTY MEDIA SECURITY

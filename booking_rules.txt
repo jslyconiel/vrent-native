@@ -1,0 +1,642 @@
+    // ==========================================
+    // BOOKING SECURITY
+    // ==========================================
+
+    function bookingPath(bookingId) {
+      return /databases/$(database)/documents/booking_requests/$(bookingId);
+    }
+
+    function bookingRoomPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+
+    function bookingLockPath(roomId, renterId) {
+      return /databases/$(database)/documents/booking_locks/$(roomId)/renters/$(renterId);
+    }
+
+    function bookingUserPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function validBookingId(bookingId) {
+      return bookingId.matches('[A-Za-z0-9]{20}');
+    }
+
+    function bookingToday() {
+      return (
+        request.time + duration.value(8, 'h')
+      ).date();
+    }
+
+    function validBookingDate(value) {
+      return value is timestamp
+        && value == value.date()
+        && value >= bookingToday()
+        && value <= bookingToday()
+          + duration.value(365, 'd');
+    }
+
+    function validBookingReason(reason) {
+      return reason is string
+        && reason.size() >= 5
+        && reason.size() <= 500;
+    }
+
+    function validBookingFields(data) {
+      let fields = [
+        'roomId',
+        'roomTitle',
+        'roomType',
+        'roomLocation',
+        'roomImageUrl',
+        'ownerId',
+        'ownerName',
+        'renterId',
+        'renterName',
+        'monthlyRent',
+        'moveInDate',
+        'durationMonths',
+        'message',
+        'status',
+        'decisionReason',
+        'createdAt',
+        'updatedAt',
+        'approvedAt',
+        'activatedAt',
+        'completedAt'
+      ];
+
+      return data.keys().hasAll(fields)
+        && data.keys().hasOnly(fields);
+    }
+
+    function bookableProperty(room) {
+      let owner = get(
+        bookingUserPath(room.ownerId)
+      ).data;
+
+      return room.isPublished == true
+
+        && room.get('isRestricted', false) == false
+
+        && room.slotsAvailable is int
+
+        && room.slotsAvailable > 0
+
+        && room.slotsAvailable <= room.totalSlots
+
+        && owner.role == 'owner'
+
+        && owner.isVerified == true
+
+        && owner.isSuspended == false;
+    }
+
+    // ==========================================
+    // CREATE BOOKING REQUEST
+    // ==========================================
+
+    function validBookingCreation(bookingId) {
+      let data = request.resource.data;
+
+      let room = get(
+        bookingRoomPath(data.roomId)
+      ).data;
+
+      let lockPath = bookingLockPath(
+        data.roomId,
+        data.renterId
+      );
+
+      return isRenter()
+
+        && validBookingId(bookingId)
+
+        && validBookingFields(data)
+
+        && data.roomId is string
+
+        && data.renterId == request.auth.uid
+
+        && data.renterName == currentUser().fullName
+
+        && data.ownerId != request.auth.uid
+
+        && bookableProperty(room)
+
+        // Property information cannot be forged.
+        && data.ownerId == room.ownerId
+
+        && data.ownerName == room.ownerName
+
+        && data.roomTitle == room.title
+
+        && data.roomType == room.type
+
+        && data.roomLocation == room.location
+
+        && data.roomImageUrl == room.imageUrl
+
+        // Protect the rental price.
+        && data.monthlyRent is number
+
+        && data.monthlyRent > 0
+
+        && data.monthlyRent == room.price
+
+        // Validate rental dates and duration.
+        && validBookingDate(data.moveInDate)
+
+        && data.durationMonths is int
+
+        && data.durationMonths >= room.minimumStayMonths
+
+        && data.durationMonths >= 1
+
+        && data.durationMonths <= 120
+
+        && data.message is string
+
+        && data.message.size() <= 1000
+
+        // All applications start as pending.
+        && data.status == 'pending'
+
+        && data.decisionReason == ''
+
+        && data.createdAt == request.time
+
+        && data.updatedAt == request.time
+
+        && data.approvedAt == null
+
+        && data.activatedAt == null
+
+        && data.completedAt == null
+
+        // One open application per renter/property.
+        && !exists(lockPath)
+
+        && existsAfter(lockPath)
+
+        && getAfter(lockPath).data.bookingId
+          == bookingId;
+    }
+
+    // ==========================================
+    // BOOKING PARTICIPANTS
+    // ==========================================
+
+    function ownsBooking(data) {
+      return isOwner()
+        && data.ownerId == request.auth.uid;
+    }
+
+    function rentsBooking(data) {
+      return isRenter()
+        && data.renterId == request.auth.uid;
+    }
+
+    function bookingLockHeld(data, bookingId) {
+      let path = bookingLockPath(
+        data.roomId,
+        data.renterId
+      );
+
+      return exists(path)
+
+        && get(path).data.bookingId == bookingId
+
+        && existsAfter(path)
+
+        && getAfter(path).data.bookingId == bookingId;
+    }
+
+    function bookingLockReleased(data, bookingId) {
+      let path = bookingLockPath(
+        data.roomId,
+        data.renterId
+      );
+
+      return exists(path)
+
+        && get(path).data.bookingId == bookingId
+
+        && !existsAfter(path);
+    }
+
+    // ==========================================
+    // ATOMIC SLOT MANAGEMENT
+    // ==========================================
+
+    function bookingSlotChange(
+      data,
+      bookingId,
+      amount
+    ) {
+      let path = bookingRoomPath(data.roomId);
+
+      let before = get(path).data;
+
+      let after = getAfter(path).data;
+
+      return before.ownerId == data.ownerId
+
+        && after.ownerId == before.ownerId
+
+        && after.totalSlots == before.totalSlots
+
+        && after.slotsAvailable
+          == before.slotsAvailable + amount
+
+        && after.slotsAvailable >= 0
+
+        && after.slotsAvailable <= after.totalSlots
+
+        && after.lastBookingId == bookingId
+
+        && after.updatedAt == request.time
+
+        && after.diff(before).affectedKeys().hasOnly([
+          'slotsAvailable',
+          'lastBookingId',
+          'updatedAt'
+        ]);
+    }
+
+    // ==========================================
+    // RENTER CANCELLATION
+    // ==========================================
+
+    function validBookingCancellation(bookingId) {
+      let before = resource.data;
+      let after = request.resource.data;
+
+      return rentsBooking(before)
+
+        && before.status == 'pending'
+
+        && after.status == 'cancelled'
+
+        && after.diff(before).affectedKeys().hasOnly([
+          'status',
+          'updatedAt'
+        ])
+
+        && after.updatedAt == request.time
+
+        && bookingLockReleased(before, bookingId);
+    }
+
+    // ==========================================
+    // OWNER APPROVAL
+    // ==========================================
+
+    function validBookingApproval(bookingId) {
+      let before = resource.data;
+      let after = request.resource.data;
+
+      let room = get(
+        bookingRoomPath(before.roomId)
+      ).data;
+
+      let renter = get(
+        bookingUserPath(before.renterId)
+      ).data;
+
+      return isVerifiedOwner()
+
+        && ownsBooking(before)
+
+        && before.status == 'pending'
+
+        && after.status == 'approved'
+
+        && renter.role == 'renter'
+
+        && renter.isSuspended == false
+
+        && bookableProperty(room)
+
+        && room.ownerId == request.auth.uid
+
+        && before.moveInDate >= bookingToday()
+
+        && after.diff(before).affectedKeys().hasOnly([
+          'status',
+          'approvedAt',
+          'updatedAt'
+        ])
+
+        && after.approvedAt == request.time
+
+        && after.updatedAt == request.time
+
+        && bookingLockHeld(before, bookingId)
+
+        && bookingSlotChange(
+          before,
+          bookingId,
+          -1
+        );
+    }
+
+    // ==========================================
+    // OWNER REJECTION
+    // ==========================================
+
+    function validBookingRejection(bookingId) {
+      let before = resource.data;
+      let after = request.resource.data;
+
+      return ownsBooking(before)
+
+        && before.status == 'pending'
+
+        && after.status == 'rejected'
+
+        && validBookingReason(after.decisionReason)
+
+        && after.diff(before).affectedKeys().hasOnly([
+          'status',
+          'decisionReason',
+          'updatedAt'
+        ])
+
+        && after.updatedAt == request.time
+
+        && bookingLockReleased(before, bookingId);
+    }
+
+    // ==========================================
+    // ACTIVATE TENANCY
+    // ==========================================
+
+    function validBookingActivation(bookingId) {
+      let before = resource.data;
+      let after = request.resource.data;
+
+      return ownsBooking(before)
+
+        && before.status == 'approved'
+
+        && after.status == 'active'
+
+        && before.moveInDate <= bookingToday()
+
+        && after.diff(before).affectedKeys().hasOnly([
+          'status',
+          'activatedAt',
+          'updatedAt'
+        ])
+
+        && after.activatedAt == request.time
+
+        && after.updatedAt == request.time
+
+        && bookingLockHeld(before, bookingId);
+    }
+
+    // ==========================================
+    // COMPLETE TENANCY
+    // ==========================================
+
+    function validBookingCompletion(bookingId) {
+      let before = resource.data;
+      let after = request.resource.data;
+
+      return ownsBooking(before)
+
+        && before.status == 'active'
+
+        && after.status == 'completed'
+
+        && after.diff(before).affectedKeys().hasOnly([
+          'status',
+          'completedAt',
+          'updatedAt'
+        ])
+
+        && after.completedAt == request.time
+
+        && after.updatedAt == request.time
+
+        && bookingLockReleased(before, bookingId)
+
+        && bookingSlotChange(
+          before,
+          bookingId,
+          1
+        );
+    }
+
+    // ==========================================
+    // PROTECTED ROOM AVAILABILITY
+    // ==========================================
+
+    function validBookingRoomUpdate(roomId) {
+      let before = resource.data;
+      let after = request.resource.data;
+
+      let bookingId = after.lastBookingId;
+
+      let previousBooking = get(
+        bookingPath(bookingId)
+      ).data;
+
+      let nextBooking = getAfter(
+        bookingPath(bookingId)
+      ).data;
+
+      return isOwner()
+
+        && before.ownerId == request.auth.uid
+
+        && validBookingId(bookingId)
+
+        && previousBooking.roomId == roomId
+
+        && previousBooking.ownerId == request.auth.uid
+
+        && after.diff(before).affectedKeys().hasOnly([
+          'slotsAvailable',
+          'lastBookingId',
+          'updatedAt'
+        ])
+
+        && after.updatedAt == request.time
+
+        && nextBooking.updatedAt == request.time
+
+        && after.slotsAvailable is int
+
+        && after.slotsAvailable >= 0
+
+        && after.slotsAvailable <= before.totalSlots
+
+        && (
+          (
+            isVerifiedOwner()
+
+            && previousBooking.status == 'pending'
+
+            && nextBooking.status == 'approved'
+
+            && after.slotsAvailable
+              == before.slotsAvailable - 1
+          )
+          ||
+          (
+            previousBooking.status == 'active'
+
+            && nextBooking.status == 'completed'
+
+            && after.slotsAvailable
+              == before.slotsAvailable + 1
+          )
+        );
+    }
+
+    // ==========================================
+    // BOOKING REQUEST COLLECTION
+    // ==========================================
+
+    match /booking_requests/{bookingId} {
+
+      allow get, list: if isAdmin()
+        || rentsBooking(resource.data)
+        || ownsBooking(resource.data);
+
+      allow create: if validBookingCreation(bookingId);
+
+      allow update: if
+        validBookingCancellation(bookingId)
+        || validBookingApproval(bookingId)
+        || validBookingRejection(bookingId)
+        || validBookingActivation(bookingId)
+        || validBookingCompletion(bookingId);
+
+      allow delete: if false;
+    }
+
+    // ==========================================
+    // DUPLICATE APPLICATION LOCKS
+    // ==========================================
+
+    match /booking_locks/{roomId}/renters/{renterId} {
+
+      allow get: if isAdmin()
+
+        || (
+          isRenter()
+          && request.auth.uid == renterId
+        )
+
+        || (
+          isOwner()
+          && get(bookingRoomPath(roomId)).data.ownerId
+            == request.auth.uid
+        );
+
+      allow list: if false;
+
+      allow create: if validBookingLockCreation(
+        roomId,
+        renterId
+      );
+
+      allow delete: if validBookingLockDeletion(
+        roomId,
+        renterId
+      );
+
+      allow update: if false;
+    }
+
+    function validBookingLockCreation(roomId, renterId) {
+      let data = request.resource.data;
+
+      let path = bookingPath(data.bookingId);
+
+      let booking = getAfter(path).data;
+
+      return isRenter()
+
+        && renterId == request.auth.uid
+
+        && data.keys().hasAll([
+          'bookingId',
+          'roomId',
+          'renterId',
+          'createdAt'
+        ])
+
+        && data.keys().hasOnly([
+          'bookingId',
+          'roomId',
+          'renterId',
+          'createdAt'
+        ])
+
+        && data.roomId == roomId
+
+        && data.renterId == renterId
+
+        && validBookingId(data.bookingId)
+
+        && data.createdAt == request.time
+
+        && !exists(path)
+
+        && existsAfter(path)
+
+        && booking.roomId == roomId
+
+        && booking.renterId == renterId
+
+        && booking.status == 'pending'
+
+        && booking.createdAt == request.time;
+    }
+
+    function validBookingLockDeletion(roomId, renterId) {
+      let path = bookingPath(
+        resource.data.bookingId
+      );
+
+      let before = get(path).data;
+
+      let after = getAfter(path).data;
+
+      return before.roomId == roomId
+
+        && before.renterId == renterId
+
+        && after.updatedAt == request.time
+
+        && (
+          (
+            rentsBooking(before)
+
+            && before.status == 'pending'
+
+            && after.status == 'cancelled'
+          )
+          ||
+          (
+            ownsBooking(before)
+
+            && before.status == 'pending'
+
+            && after.status == 'rejected'
+          )
+          ||
+          (
+            ownsBooking(before)
+
+            && before.status == 'active'
+
+            && after.status == 'completed'
+          )
+        );
+    }

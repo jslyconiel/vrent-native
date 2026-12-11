@@ -1,0 +1,628 @@
+00:00 +0: loading D:/vrent_native/test/maps/city_boundary_validator_test.dart
+00:00 +0: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator valid polygon is ready
+00:00 +1: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation accepts valid location
+00:00 +2: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator accepts point inside polygon
+00:00 +3: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator accepts point inside polygon
+00:00 +4: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation rejects invalid longitude
+00:00 +5: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator rejects point outside polygon
+00:00 +6: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation rejects negative accuracy
+00:00 +7: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator accepts point on boundary edge
+00:00 +8: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation rejects infinite accuracy
+00:00 +9: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator accepts point on boundary vertex
+00:00 +10: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation identifies high accuracy
+00:00 +11: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation identifies high accuracy
+00:00 +12: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator rejects unset coordinates
+00:00 +13: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator rejects unset coordinates
+00:00 +14: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation identifies moderate accuracy
+00:00 +15: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator handles missing boundary data
+00:00 +16: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation identifies low accuracy
+00:00 +17: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator rejects polygon with fewer than three points
+00:00 +18: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation formats accuracy in meters
+00:00 +19: D:/vrent_native/test/maps/city_boundary_validator_test.dart: CityBoundaryValidator rejects zero-area polygon
+00:00 +20: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation formats accuracy in kilometers
+00:00 +21: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation formats accuracy in kilometers
+00:00 +22: D:/vrent_native/test/maps/city_boundary_validator_test.dart: OroquietaCityBoundary unverified boundary remains disabled
+00:00 +23: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation identifies fresh location
+00:00 +24: D:/vrent_native/test/maps/city_boundary_validator_test.dart: OroquietaCityBoundary does not approve unverified geographic location
+00:00 +25: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation identifies stale location
+00:00 +26: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation rejects future timestamp as fresh
+00:00 +27: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation preserves mocked location indicator
+00:00 +28: D:/vrent_native/test/maps/device_location_test.dart: DeviceLocation formats geographic coordinates
+00:00 +29: D:/vrent_native/test/maps/device_location_test.dart: LocationResult creates successful result
+00:00 +30: D:/vrent_native/test/maps/device_location_test.dart: LocationResult rejects invalid successful location
+00:00 +31: D:/vrent_native/test/maps/device_location_test.dart: LocationResult creates permission denied result
+00:00 +32: D:/vrent_native/test/maps/device_location_test.dart: LocationResult preserves custom error message
+00:00 +33: D:/vrent_native/test/maps/device_location_test.dart: LocationResult identifies loading result
+00:00 +34: D:/vrent_native/test/maps/device_location_test.dart: LocationStatus checking status is loading
+00:00 +35: D:/vrent_native/test/maps/device_location_test.dart: LocationStatus requesting permission is loading
+00:00 +36: D:/vrent_native/test/maps/device_location_test.dart: LocationStatus available status is not loading
+00:00 +37: D:/vrent_native/test/maps/device_location_test.dart: LocationStatus disabled services require settings
+00:00 +38: D:/vrent_native/test/maps/device_location_test.dart: LocationStatus permanent denial requires settings
+00:00 +39: D:/vrent_native/test/maps/device_location_test.dart: LocationStatus ordinary denial allows retry
+00:00 +40: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService same coordinates return zero distance
+00:00 +41: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService calculates geographic distance
+00:00 +42: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService converts distance to kilometers
+00:00 +43: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService accepts point within radius
+00:00 +44: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService rejects point outside radius
+00:00 +45: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService rejects negative radius
+00:00 +46: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService rejects invalid coordinates
+00:00 +47: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService formats distance in meters
+00:00 +48: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService formats distance in kilometers
+00:00 +49: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService estimates walking duration
+00:00 +50: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService estimates driving duration
+00:00 +51: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService formats minutes
+00:00 +52: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService formats hours and minutes
+00:00 +53: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService formats exact hours
+00:00 +54: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService rejects negative distance
+00:00 +55: D:/vrent_native/test/maps/distance_service_test.dart: DistanceService rejects infinite distance
+00:00 +56: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint accepts valid coordinates
+00:00 +57: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint rejects latitude above 90
+00:00 +58: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint rejects latitude below -90
+00:00 +59: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint rejects invalid longitude
+00:00 +60: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint rejects non-finite coordinates
+00:00 +61: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint identifies unset location
+00:00 +62: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint converts to LatLng
+00:00 +63: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint creates from LatLng
+00:00 +64: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint serializes coordinates
+00:00 +65: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint deserializes numeric coordinates
+00:00 +66: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint rejects missing coordinates
+00:00 +67: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint rejects invalid serialized coordinates
+00:00 +68: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint copies coordinates
+00:00 +69: D:/vrent_native/test/maps/geo_point_test.dart: GeoPoint formats coordinates
+00:01 +70: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: PropertySearchOrigin creates current location origin
+00:01 +71: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: PropertySearchOrigin creates landmark origin
+00:01 +72: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: PropertySearchOrigin rejects invalid current location
+00:01 +73: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: PropertySearchOrigin rejects empty landmark ID
+00:01 +74: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: PropertySearchOrigin rejects empty landmark name
+00:01 +75: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: PropertySearchOrigin rejects invalid landmark coordinates
+00:01 +76: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: PropertySearchOrigin formats landmark search label
+00:01 +77: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility accepts verified landmark
+00:01 +78: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility rejects unverified landmark
+00:01 +79: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility rejects missing coordinates
+00:01 +80: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility rejects invalid coordinates
+00:01 +81: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility excludes unverified directory entries
+00:01 +82: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility removes duplicate landmark IDs
+00:01 +83: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility sorts landmarks alphabetically
+00:01 +84: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility searches landmark names
+00:01 +85: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility cannot create origin from unverified entry
+00:01 +86: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark eligibility empty directory returns empty results
+00:01 +87: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching includes property inside search radius
+00:01 +88: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching excludes property outside search radius
+00:01 +89: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching sorts nearest properties first
+00:01 +90: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching sorts cheapest properties first
+00:01 +91: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching excludes unsupported cities
+00:01 +92: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching excludes unpublished properties
+00:01 +93: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching excludes restricted properties
+00:01 +94: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching filters unavailable properties
+00:01 +95: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching filters unverified owners
+00:01 +96: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService same location has zero distance
+00:01 +97: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService same location has zero distance
+00:01 +98: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService same location has zero distance
+00:01 +99: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService same location has zero distance
+00:01 +100: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService same location has zero distance
+00:01 +101: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService same location has zero distance
+00:01 +102: D:/vrent_native/test/maps/landmark_property_search_service_test.dart: Landmark property searching returns immutable results
+00:01 +103: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService calculates geographic distance
+00:01 +104: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService distance is symmetrical
+00:01 +105: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService rejects invalid coordinates
+00:01 +106: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService sorts nearest landmarks first
+00:01 +107: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService filters by maximum distance
+00:01 +108: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService filters by category
+00:01 +109: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService excludes invalid landmarks
+00:01 +110: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService removes duplicate landmarks
+00:01 +111: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService respects result limit
+00:01 +112: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService handles empty landmarks
+00:01 +113: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService handles invalid origin
+00:01 +114: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService rejects negative search radius
+00:01 +115: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService rejects infinite search radius
+00:01 +116: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximityService handles zero result limit
+00:01 +117: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximity formats meters
+00:01 +118: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximity formats kilometers
+00:01 +119: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximity identifies nearby destination
+00:01 +120: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximity identifies distant destination
+00:01 +121: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: LandmarkProximity rejects invalid distance
+00:01 +122: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: NearbyLandmark matches case-insensitive search
+00:01 +123: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: NearbyLandmark rejects unmatched search
+00:01 +124: D:/vrent_native/test/maps/landmark_proximity_service_test.dart: NearbyLandmark rejects invalid location
+00:01 +125: D:/vrent_native/test/maps/nearby_property_service_test.dart: Distance calculation same location has zero distance
+00:01 +126: D:/vrent_native/test/maps/nearby_property_service_test.dart: Distance calculation calculates approximate distance
+00:01 +127: D:/vrent_native/test/maps/nearby_property_service_test.dart: Distance calculation distance is symmetric
+00:01 +128: D:/vrent_native/test/maps/nearby_property_service_test.dart: Distance calculation rejects missing coordinates
+00:01 +129: D:/vrent_native/test/maps/nearby_property_service_test.dart: Property eligibility accepts eligible property
+00:01 +130: D:/vrent_native/test/maps/nearby_property_service_test.dart: Property eligibility rejects unpublished property
+00:01 +131: D:/vrent_native/test/maps/nearby_property_service_test.dart: Property eligibility rejects restricted property
+00:01 +132: D:/vrent_native/test/maps/nearby_property_service_test.dart: Property eligibility rejects unsupported city
+00:01 +133: D:/vrent_native/test/maps/nearby_property_service_test.dart: Property eligibility rejects invalid coordinates
+00:01 +134: D:/vrent_native/test/maps/nearby_property_service_test.dart: Property eligibility rejects missing map pin
+00:01 +135: D:/vrent_native/test/maps/nearby_property_service_test.dart: Property eligibility rejects invalid price
+00:01 +136: D:/vrent_native/test/maps/nearby_property_service_test.dart: Property eligibility filters unavailable properties
+00:01 +137: D:/vrent_native/test/maps/nearby_property_service_test.dart: Property eligibility filters unverified owners
+00:01 +138: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering includes property within radius
+00:01 +139: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering excludes property outside radius
+00:01 +140: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering sorts nearest properties first
+00:01 +141: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering filters maximum price
+00:01 +142: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering filters property type
+00:01 +143: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering removes duplicate property IDs
+00:01 +144: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering respects result limit
+00:01 +145: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering rejects invalid radius
+00:01 +146: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering rejects excessive radius
+00:01 +147: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering rejects invalid maximum price
+00:01 +148: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering rejects invalid limit
+00:01 +149: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property filtering empty property list returns empty results
+00:01 +150: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property model formats meters correctly
+00:01 +151: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property model formats kilometers correctly
+00:01 +152: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property model provides correct proximity label
+00:01 +153: D:/vrent_native/test/maps/nearby_property_service_test.dart: Nearby property model handles invalid distance
+00:02 +154: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius contains five supported radius options
+00:02 +155: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius default radius is three kilometers
+00:02 +156: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius 500 meter radius is correct
+00:02 +157: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius one kilometer radius is correct
+00:02 +158: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius three kilometer radius is correct
+00:02 +159: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius five kilometer radius is correct
+00:02 +160: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius ten kilometer radius is correct
+00:02 +161: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius converts meters to kilometers
+00:02 +162: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius includes distances within radius
+00:02 +163: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius includes exact radius boundary
+00:02 +164: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius excludes distances outside radius
+00:02 +165: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius accepts zero distance
+00:02 +166: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius rejects negative distance
+00:02 +167: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius rejects infinite distance
+00:02 +168: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius rejects NaN distance
+00:02 +169: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius resolves supported radius from meters
+00:02 +170: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius unsupported radius returns default
+00:02 +171: D:/vrent_native/test/maps/nearby_search_radius_test.dart: NearbySearchRadius radius labels are correct
+00:02 +172: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays contains exactly 47 barangays
+00:02 +173: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays contains unique barangay names
+00:02 +174: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays accepts Mobod
+00:02 +175: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays ignores letter case
+00:02 +176: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays ignores extra spaces
+00:02 +177: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays accepts barangay prefix
+00:02 +178: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays accepts abbreviated prefix
+00:02 +179: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays normalizes Poblacion 1
+00:02 +180: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays normalizes Poblacion 2
+00:02 +181: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays normalizes Lower Langcangan
+00:02 +182: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays rejects unknown barangay
+00:02 +183: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays rejects empty barangay
+00:02 +184: D:/vrent_native/test/maps/oroquieta_address_test.dart: OroquietaBarangays searches Langcangan barangays
+00:02 +185: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood categories supports 12 categories
+00:02 +186: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood categories supports 12 categories
+00:02 +187: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood categories supports 12 categories
+00:02 +188: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood categories supports 12 categories
+00:02 +189: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood categories supports 12 categories
+00:02 +190: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood categories supports 12 categories
+00:02 +191: D:/vrent_native/test/maps/oroquieta_address_test.dart: PropertyAddressValidator rejects Lopez Jaena
+00:02 +192: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +193: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +194: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +195: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +196: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +197: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +198: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +199: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +200: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +201: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +202: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains eight directory entries
+00:02 +203: D:/vrent_native/test/maps/oroquieta_address_test.dart: PropertyAddressValidator rejects unsupported city when building address
+00:02 +204: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood establishment rejects unverified establishment
+00:02 +205: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks all entries belong to Oroquieta
+00:02 +206: D:/vrent_native/test/maps/oroquieta_address_test.dart: PropertyAddressValidator accepts supported city and barangay combination
+00:02 +207: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood establishment rejects inactive establishment
+00:02 +208: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks all landmark ids are unique
+00:02 +209: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood establishment rejects establishments outside service city
+00:02 +210: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks contains five educational institutions
+00:02 +211: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood establishment rejects missing coordinates
+00:02 +212: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks finds Stella Maris College
+00:02 +213: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks finds Stella Maris College
+00:02 +214: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood establishment rejects empty name
+00:02 +215: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks search is case insensitive
+00:02 +216: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood establishment supports case insensitive search
+00:02 +217: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks filters government destinations
+00:02 +218: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood establishment rejects unrelated search
+00:03 +219: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood establishment rejects unrelated search
+00:03 +220: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks returns null for unknown id
+00:03 +221: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Neighborhood establishment includes city in full address
+00:03 +222: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: OroquietaLandmarks returns empty unmatched search
+00:03 +223: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Distance calculations same location has zero distance
+00:03 +224: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Distance calculations same location has zero distance
+00:03 +225: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: LandmarkDirectoryEntry rejects unverified coordinates
+00:03 +226: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Distance calculations calculates approximate geographic distance
+00:03 +227: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: LandmarkDirectoryEntry accepts verified valid coordinates
+00:03 +228: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Distance calculations rejects invalid origin
+00:03 +229: D:/vrent_native/test/maps/oroquieta_landmarks_test.dart: LandmarkDirectoryEntry rejects invalid verified coordinates
+00:03 +230: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Distance calculations formats meters correctly
+00:03 +231: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Distance calculations formats kilometers correctly
+00:03 +232: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Distance calculations rejects negative distance
+00:03 +233: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering returns eligible establishment
+00:03 +234: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering excludes unverified establishments
+00:03 +235: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering excludes inactive establishments
+00:03 +236: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering excludes other cities
+00:03 +237: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering filters by category
+00:03 +238: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering filters essential services
+00:03 +239: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering filters by radius
+00:03 +240: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering sorts nearest first
+00:03 +241: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering prevents duplicate IDs
+00:03 +242: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering supports result limit
+00:03 +243: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering supports keyword filtering
+00:03 +244: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering rejects invalid radius
+00:03 +245: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering rejects excessive radius
+00:03 +246: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering rejects invalid result limit
+00:03 +247: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Nearby establishment filtering groups results by category
+00:03 +248: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Oroquieta neighborhood directory uses correct service city
+00:03 +249: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Oroquieta neighborhood directory verified entries are eligible for display
+00:03 +250: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Oroquieta neighborhood directory directory readiness matches verified entries
+00:03 +251: D:/vrent_native/test/maps/neighborhood_proximity_service_test.dart: Oroquieta neighborhood directory category counts include every category
+00:03 +252: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService uses HTTPS
+00:03 +253: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService uses Google Maps host
+00:03 +254: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService uses directions endpoint
+00:03 +255: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService includes Maps API parameter
+00:03 +256: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService includes correct destination
+00:03 +257: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService defaults to walking mode
+00:03 +258: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService supports driving mode
+00:03 +259: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService does not expose user origin coordinates
+00:03 +260: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService rejects missing coordinates
+00:03 +261: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService rejects invalid latitude
+00:03 +262: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService rejects invalid longitude
+00:03 +263: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService rejects non-finite coordinates
+00:03 +264: D:/vrent_native/test/maps/property_directions_service_test.dart: PropertyDirectionsService does not launch invalid destination
+00:03 +265: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy accepts supported address
+00:03 +266: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy rejects Ozamiz City
+00:03 +267: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy rejects Aloran
+00:03 +268: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy rejects unsupported barangay
+00:03 +269: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy rejects missing street address
+00:03 +270: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy accepts valid coordinates
+00:03 +271: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy rejects missing required coordinates
+00:03 +272: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy allows missing optional coordinates
+00:03 +273: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy rejects invalid latitude
+00:03 +274: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy normalizes city name
+00:03 +275: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy normalizes barangay name
+00:03 +276: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy formats complete address
+00:03 +277: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy rejects publication without map pin
+00:03 +278: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy boundary verification remains unavailable
+00:03 +279: D:/vrent_native/test/maps/property_location_policy_test.dart: PropertyLocationPolicy rejects publication with unverified boundary
+00:03 +280: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem accepts valid published property
+00:03 +281: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem rejects unpublished property
+00:03 +282: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem rejects restricted property
+00:03 +283: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem rejects unset coordinates
+00:03 +284: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem rejects invalid latitude
+00:03 +285: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem rejects invalid longitude
+00:03 +286: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem rejects zero price
+00:03 +287: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem rejects infinite price
+00:03 +288: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem rejects empty property id
+00:03 +289: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem identifies unavailable property
+00:03 +290: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem search is case insensitive
+00:03 +291: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem search matches location
+00:03 +292: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapItem search matches multiple terms
+00:04 +293: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapFilter filters nonpublic properties
+00:04 +294: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapFilter filters available properties
+00:04 +295: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapFilter filters verified owners
+00:04 +296: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapFilter filters maximum price
+00:04 +297: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapFilter filters property type
+00:04 +298: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapFilter combines multiple filters
+00:04 +299: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapFilter removes duplicate property ids
+00:04 +300: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapFilter returns empty result for unmatched search
+00:04 +301: D:/vrent_native/test/maps/property_map_filter_test.dart: PropertyMapFilter handles empty property collection
+00:04 +302: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortOption contains six sorting options
+00:04 +303: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortOption default option is lowest price
+00:04 +304: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortOption nearest sorting requires location
+00:04 +305: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortOption nearest unavailable without location
+00:04 +306: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortOption all options available with location
+00:04 +307: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortOption nearest falls back without location
+00:04 +308: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService sorts lowest price first
+00:04 +309: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService sorts highest price first
+00:04 +310: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService sorts available spaces descending
+00:04 +311: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService sorts names alphabetically
+00:04 +312: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService alphabetical sorting ignores case
+00:04 +313: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService verified owners appear first
+00:04 +314: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService nearest properties appear first
+00:04 +315: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService missing coordinates appear last
+00:04 +316: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService nearest without origin sorts by price
+00:04 +317: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService invalid origin sorts by price
+00:04 +318: D:/vrent_native/test/maps/property_sort_service_test.dart: PropertySortService invalid prices appear last ascending
+00:04 +319: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig supports Oroquieta City
+00:04 +320: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig supports Oroquieta City
+00:04 +321: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig supports Oroquieta City
+00:04 +322: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig supports Oroquieta City
+00:04 +323: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig supports Oroquieta City
+00:04 +324: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig supports Oroquieta City
+00:04 +325: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig supports Oroquieta City
+00:04 +326: D:/vrent_native/test/maps/property_sort_service_test.dart: Nearby property sorting sorts existing nearby distances
+00:04 +327: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig supports short city name
+00:04 +328: D:/vrent_native/test/maps/property_sort_service_test.dart: Nearby property sorting sorts nearby properties by price
+00:04 +329: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig supports official city name variation
+00:04 +330: D:/vrent_native/test/maps/property_sort_service_test.dart: Nearby property sorting invalid nearby distances appear last
+00:04 +331: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig ignores case and extra spaces
+00:04 +332: D:/vrent_native/test/maps/property_sort_service_test.dart: Nearby property sorting nearby results are immutable
+00:04 +333: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig rejects Ozamiz City
+00:04 +334: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig rejects Tangub City
+00:04 +335: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig rejects Aloran
+00:04 +336: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig rejects empty city
+00:04 +337: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig rejects province without city
+00:04 +338: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig normalizes supported city
+00:04 +339: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig throws for unsupported city
+00:04 +340: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig has valid center coordinates
+00:04 +341: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig formats complete address
+00:04 +342: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig formats address without street
+00:04 +343: D:/vrent_native/test/maps/service_area_config_test.dart: ServiceAreaConfig service area restriction is enabled
+00:05 +344: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton hides button when collection is empty
+00:06 +345: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton displays button for ready photograph
+00:06 +346: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton hides button for pending photograph
+00:06 +347: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton hides button for processing photograph
+00:06 +348: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton hides button for failed photograph
+00:06 +349: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton hides button for deleted photograph
+00:06 +350: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton hides button for deleting photograph
+00:06 +351: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton excludes video walkthroughs
+00:06 +352: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton excludes panorama media
+00:06 +353: D:/vrent_native/test/media/fullscreen_gallery_button_test.dart: FullscreenGalleryButton accepts mixed media containing ready photographs
+00:07 +354: D:/vrent_native/test/media/local_video_metadata_test.dart: LocalVideoMetadata returns correct duration in seconds
+00:07 +355: D:/vrent_native/test/media/local_video_metadata_test.dart: LocalVideoMetadata formats video duration
+00:07 +356: D:/vrent_native/test/media/local_video_metadata_test.dart: LocalVideoMetadata formats video resolution
+00:07 +357: D:/vrent_native/test/media/local_video_metadata_test.dart: LocalVideoMetadata identifies landscape video
+00:07 +358: D:/vrent_native/test/media/local_video_metadata_test.dart: LocalVideoMetadata calculates aspect ratio
+00:07 +359: D:/vrent_native/test/media/local_video_metadata_test.dart: LocalVideoMetadata identifies portrait video
+00:07 +360: D:/vrent_native/test/media/local_video_metadata_test.dart: LocalVideoMetadata handles square video
+00:07 +361: D:/vrent_native/test/media/local_video_metadata_test.dart: LocalVideoMetadata handles invalid dimensions safely
+00:07 +362: D:/vrent_native/test/media/image_processing_test.dart: Prepares a valid photograph
+00:07 +363: D:/vrent_native/test/media/image_processing_test.dart: Prepares a valid photograph
+00:07 +364: D:/vrent_native/test/media/image_processing_test.dart: Prepares a valid photograph
+00:08 +365: D:/vrent_native/test/media/media_api_service_test.dart: Sends Firebase authorization header
+00:08 +366: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +367: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +368: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +369: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +370: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +371: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +372: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +373: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +374: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +375: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +376: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +377: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +378: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +379: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +380: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +381: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +382: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +383: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +384: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:08 +385: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +386: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +387: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +388: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +389: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +390: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +391: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +392: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +393: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +394: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +395: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +396: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +397: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +398: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +399: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +400: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +401: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +402: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +403: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +404: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +405: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +406: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +407: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +408: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +409: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +410: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +411: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +412: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +413: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +414: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +415: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +416: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +417: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +418: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +419: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +420: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +421: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +422: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +423: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +424: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +425: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +426: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +427: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +428: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +429: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +430: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +431: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +432: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +433: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +434: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +435: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +436: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +437: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +438: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +439: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +440: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +441: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +442: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +443: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +444: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +445: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:09 +446: D:/vrent_native/test/media/image_processing_test.dart: Resizes large photographs
+00:10 +447: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +448: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +449: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +450: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +451: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +452: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +453: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +454: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +455: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +456: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +457: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +458: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +459: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +460: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +461: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +462: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:10 +463: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +464: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +465: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +466: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +467: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +468: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +469: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +470: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +471: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +472: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +473: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +474: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +475: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +476: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +477: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +478: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +479: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +480: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +481: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +482: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +483: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +484: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +485: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls displays initial heading and zoom
+00:11 +486: D:/vrent_native/test/media/image_processing_test.dart: Accepts valid panorama
+00:11 +487: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +488: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +489: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +490: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +491: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +492: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +493: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +494: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +495: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +496: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +497: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +498: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +499: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +500: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +501: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +502: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +503: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +504: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +505: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +506: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:11 +507: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +508: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +509: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +510: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +511: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +512: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +513: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +514: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +515: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +516: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +517: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +518: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +519: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +520: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +521: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +522: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +523: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +524: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +525: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +526: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +527: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +528: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays empty panorama state
+00:12 +529: D:/vrent_native/test/media/image_processing_test.dart: Sanitizes photograph filename
+00:12 +530: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls invokes look down callback
+00:12 +531: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays ready panorama
+00:12 +532: D:/vrent_native/test/media/image_processing_test.dart: Generates SHA-256 checksum
+00:12 +533: D:/vrent_native/test/media/image_processing_test.dart: Generates SHA-256 checksum
+00:12 +534: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel displays panorama caption
+00:12 +535: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls disables zoom in at maximum zoom
+00:12 +536: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls disables zoom in at maximum zoom
+00:12 +537: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls disables zoom in at maximum zoom
+00:12 +538: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls disables zoom in at maximum zoom
+00:12 +539: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls disables zoom in at maximum zoom
+00:12 +540: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +541: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +542: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +543: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +544: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +545: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +546: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +547: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +548: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +549: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +550: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +551: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +552: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +553: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +554: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +555: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +556: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +557: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +558: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +559: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +560: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +561: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +562: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +563: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +564: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +565: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +566: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +567: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +568: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:12 +569: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:13 +570: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:13 +571: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:13 +572: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:13 +573: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:13 +574: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:13 +575: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:13 +576: D:/vrent_native/test/media/image_processing_test.dart: Identical images have matching checksums
+00:13 +577: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls invokes zoom out callback
+00:13 +578: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls invokes zoom out callback
+00:13 +579: D:/vrent_native/test/models/booking_request_test.dart: Booking request model Calculates estimated total rent
+00:13 +580: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +581: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +582: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +583: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +584: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +585: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +586: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +587: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +588: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +589: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +590: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +591: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +592: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +593: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +594: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +595: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +596: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +597: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +598: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +599: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +600: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +601: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +602: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +603: D:/vrent_native/test/media/image_processing_test.dart: Builds upload request payload
+00:13 +604: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel processing panorama occupies a slot
+00:13 +605: D:/vrent_native/test/media/panorama_navigation_controls_test.dart: PanoramaNavigationControls disables navigation when controls are disabled
+00:13 +606: D:/vrent_native/test/media/image_processing_test.dart: Updates media caption
+00:13 +607: D:/vrent_native/test/media/image_processing_test.dart: Updates media caption
+00:13 +608: D:/vrent_native/test/media/image_processing_test.dart: Updates media caption
+00:13 +609: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel deleting panorama occupies a slot
+00:13 +610: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel disables adding when allowance is reached
+00:13 +611: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel disables adding when panel is disabled
+00:13 +612: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel invokes panorama preparation callback
+00:14 +613: D:/vrent_native/test/media/panorama_widgets_test.dart: OwnerPanoramaPanel disables adding without callback
+00:14 +614: D:/vrent_native/test/media/panorama_widgets_test.dart: FullscreenPanoramaButton appears for ready panorama
+00:14 +615: D:/vrent_native/test/widget_test.dart: (setUpAll)
+00:14 +616: D:/vrent_native/test/widget_test.dart: (setUpAll)
+00:14 +616: D:/vrent_native/test/media/panorama_widgets_test.dart: FullscreenPanoramaButton hidden for failed panorama
+00:14 +617: D:/vrent_native/test/widget_test.dart: VRent introduction screen test
+00:14 +618: D:/vrent_native/test/widget_test.dart: VRent introduction screen test
+00:14 +619: D:/vrent_native/test/widget_test.dart: VRent introduction screen test
+00:14 +620: D:/vrent_native/test/widget_test.dart: VRent introduction screen test
+00:14 +621: D:/vrent_native/test/widget_test.dart: VRent introduction screen test
+00:14 +622: D:/vrent_native/test/widget_test.dart: VRent introduction screen test
+00:16 +623: D:/vrent_native/test/widget_test.dart: VRent Sign in button test
+00:16 +624: D:/vrent_native/test/widget_test.dart: (tearDownAll)
+00:16 +624: All tests passed!

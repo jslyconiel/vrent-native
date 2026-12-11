@@ -1,0 +1,45 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "vrent-bh",
+          "appId": "1:1069231216420:android:95a74cb44b7af0db22c5b1",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "vrent-bh",
+          "configurations": {
+            "android": "1:1069231216420:android:95a74cb44b7af0db22c5b1",
+            "web": "1:1069231216420:web:b95d93ba15da74a522c5b1"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9095
+    },
+    "firestore": {
+      "port": 8085
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4005
+    },
+    "hub": {
+      "port": 4405
+    },
+    "logging": {
+      "port": 4505
+    },
+    "singleProjectMode": true
+  }
+}

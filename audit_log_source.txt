@@ -1,0 +1,1729 @@
+
+  ========== lib\models\audit_log.dart ==========
+
+  import 'package:cloud_firestore/cloud_firestore.dart';
+
+  class AuditLog {
+    final String id;
+    final String actorId;
+    final String actorName;
+    final String actorRole;
+    final String action;
+    final String targetId;
+    final String targetType;
+    final String description;
+    final DateTime? createdAt;
+
+    const AuditLog({
+      required this.id,
+      required this.actorId,
+      required this.actorName,
+      required this.actorRole,
+      required this.action,
+      required this.targetId,
+      required this.targetType,
+      required this.description,
+      required this.createdAt,
+    });
+
+    factory AuditLog.fromMap(String id, Map<String, dynamic> data) {
+      final timestamp = data['createdAt'];
+
+      return AuditLog(
+        id: id,
+        actorId: data['actorId'] as String? ?? '',
+        actorName: data['actorName'] as String? ?? '',
+        actorRole: data['actorRole'] as String? ?? '',
+        action: data['action'] as String? ?? '',
+        targetId: data['targetId'] as String? ?? '',
+        targetType: data['targetType'] as String? ?? '',
+        description: data['description'] as String? ?? '',
+        createdAt: timestamp is Timestamp ? timestamp.toDate() : null,
+      );
+    }
+  }
+
+  ========== lib\repositories\admin_repository.dart ==========
+
+  import 'package:cloud_firestore/cloud_firestore.dart';
+  import 'package:firebase_auth/firebase_auth.dart';
+
+  import '../models/admin_statistics.dart';
+  import '../models/app_user.dart';
+  import '../models/audit_log.dart';
+  import '../models/room.dart';
+
+  class AdminRepository {
+    final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+    final FirebaseAuth _auth = FirebaseAuth.instance;
+
+    CollectionReference<Map<String, dynamic>> get _users =>
+        _db.collection('users');
+
+    CollectionReference<Map<String, dynamic>> get _rooms =>
+        _db.collection('rooms');
+
+    CollectionReference<Map<String, dynamic>> get _auditLogs =>
+        _db.collection('audit_logs');
+
+    // Check the currently authenticated account.
+    //
+    // Firestore security rules remain the actual
+    // authorization boundary.
+
+    Future<AppUser> _requireAdmin() async {
+      final firebaseUser = _auth.currentUser;
+
+      if (firebaseUser == null) {
+        throw StateError('Authentication required.');
+      }
+
+      final snapshot = await _users
+          .doc(firebaseUser.uid)
+          .get(const GetOptions(source: Source.server));
+
+      final data = snapshot.data();
+
+      if (data == null) {
+        throw StateError('Administrative profile not found.');
+      }
+
+      final user = AppUser.fromMap(snapshot.id, data);
+
+      final authorized =
+          user.role == UserRole.admin || user.role == UserRole.superAdmin;
+
+      if (!authorized || user.isSuspended) {
+        throw StateError('Administrative access denied.');
+      }
+
+      return user;
+    }
+
+    // Retrieve registered users.
+
+    Stream<List<AppUser>> watchUsers() async* {
+      await _requireAdmin();
+
+      yield* _users.snapshots().map((snapshot) {
+        final users = snapshot.docs
+            .map((doc) => AppUser.fromMap(doc.id, doc.data()))
+            .toList();
+
+        users.sort(
+          (a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()),
+        );
+
+        return users;
+      });
+    }
+
+    // Retrieve renter accounts.
+
+    Stream<List<AppUser>> watchRenters() async* {
+      await _requireAdmin();
+
+      yield* _users
+          .where('role', isEqualTo: 'renter')
+          .snapshots()
+          .map(
+            (snapshot) => snapshot.docs
+                .map((doc) => AppUser.fromMap(doc.id, doc.data()))
+                .toList(),
+          );
+    }
+
+    // Retrieve property owner accounts.
+
+    Stream<List<AppUser>> watchOwners() async* {
+      await _requireAdmin();
+
+      yield* _users
+          .where('role', isEqualTo: 'owner')
+          .snapshots()
+          .map(
+            (snapshot) => snapshot.docs
+                .map((doc) => AppUser.fromMap(doc.id, doc.data()))
+                .toList(),
+          );
+    }
+
+    // Retrieve owners awaiting verification.
+
+    Stream<List<AppUser>> watchPendingOwners() {
+      return watchOwners().map(
+        (owners) => owners
+            .where((owner) => !owner.isVerified && !owner.isSuspended)
+            .toList(),
+      );
+    }
+
+    // Retrieve verified and active owners.
+
+    Stream<List<AppUser>> watchVerifiedOwners() {
+      return watchOwners().map(
+        (owners) => owners
+            .where((owner) => owner.isVerified && !owner.isSuspended)
+            .toList(),
+      );
+    }
+
+    // Retrieve all published and unpublished
+    // property listings.
+
+    Stream<List<Room>> watchProperties() async* {
+      await _requireAdmin();
+
+      yield* _rooms.snapshots().map((snapshot) {
+        final rooms = snapshot.docs
+            .map((doc) => Room.fromMap(doc.id, doc.data()))
+            .toList();
+
+        rooms.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
+
+        return rooms;
+      });
+    }
+
+    Stream<List<Room>> watchPublishedProperties() {
+      return watchProperties().map(
+        (rooms) => rooms.where((room) => room.isPublished).toList(),
+      );
+    }
+
+    Stream<List<Room>> watchDraftProperties() {
+      return watchProperties().map(
+        (rooms) => rooms.where((room) => !room.isPublished).toList(),
+      );
+    }
+
+    // Retrieve an individual user.
+
+    Future<AppUser?> getUser(String uid) async {
+      await _requireAdmin();
+
+      final snapshot = await _users.doc(uid).get();
+
+      final data = snapshot.data();
+
+      if (data == null) return null;
+
+      return AppUser.fromMap(snapshot.id, data);
+    }
+
+    // Retrieve recent administrative audit logs.
+
+    Stream<List<AuditLog>> watchAuditLogs() async* {
+      await _requireAdmin();
+
+      yield* _auditLogs
+          .orderBy('createdAt', descending: true)
+          .limit(100)
+          .snapshots()
+          .map(
+            (snapshot) => snapshot.docs
+                .map((doc) => AuditLog.fromMap(doc.id, doc.data()))
+                .toList(),
+          );
+    }
+
+    // Calculate actual platform statistics.
+
+    Future<AdminStatistics> getStatistics() async {
+      await _requireAdmin();
+
+      final results = await Future.wait([
+        _users.get(const GetOptions(source: Source.server)),
+        _rooms.get(const GetOptions(source: Source.server)),
+      ]);
+
+      final users = results[0].docs
+          .map((doc) => AppUser.fromMap(doc.id, doc.data()))
+          .toList();
+
+      final rooms = results[1].docs
+          .map((doc) => Room.fromMap(doc.id, doc.data()))
+          .toList();
+
+      final renters = users.where((user) => user.role == UserRole.renter).length;
+
+      final owners = users.where((user) => user.role == UserRole.owner).toList();
+
+      final admins = users
+          .where(
+            (user) =>
+                user.role == UserRole.admin || user.role == UserRole.superAdmin,
+          )
+          .length;
+
+      final verifiedOwners = owners
+          .where((owner) => owner.isVerified && !owner.isSuspended)
+          .length;
+
+      final pendingOwners = owners
+          .where((owner) => !owner.isVerified && !owner.isSuspended)
+          .length;
+
+      final suspendedUsers = users.where((user) => user.isSuspended).length;
+
+      final publishedRooms = rooms.where((room) => room.isPublished).toList();
+
+      final totalSlots = publishedRooms.fold<int>(
+        0,
+        (total, room) => total + room.totalSlots,
+      );
+
+      final availableSlots = publishedRooms.fold<int>(
+        0,
+        (total, room) => total + room.slotsAvailable,
+      );
+
+      return AdminStatistics(
+        totalUsers: users.length,
+        totalRenters: renters,
+        totalOwners: owners.length,
+        totalAdmins: admins,
+        verifiedOwners: verifiedOwners,
+        pendingOwners: pendingOwners,
+        suspendedUsers: suspendedUsers,
+        totalProperties: rooms.length,
+        publishedProperties: publishedRooms.length,
+        draftProperties: rooms.length - publishedRooms.length,
+        totalSlots: totalSlots,
+        availableSlots: availableSlots,
+      );
+    }
+  }
+
+  ========== lib\features\admin\admin_dashboard.dart ==========
+
+  import 'package:material_ui/material_ui.dart';
+
+  import '../../core/theme/app_theme.dart';
+  import '../../core/security/rbac.dart';
+  import '../../models/app_user.dart';
+  import '../../services/auth_service.dart';
+
+  import '../../shared/widgets/premium_background.dart';
+  import '../../shared/widgets/premium_navigation.dart';
+  import '../../shared/widgets/premium_button.dart';
+  import '../../shared/widgets/glass_panel.dart';
+
+  import 'admin_statistics_panel.dart';
+  import 'admin_users_screen.dart';
+  import 'admin_verification_screen.dart';
+  import 'admin_properties_screen.dart';
+
+  class _AdminModule {
+    final String id;
+    final String title;
+    final String label;
+    final String description;
+    final IconData icon;
+    final Permission? permission;
+
+    const _AdminModule({
+      required this.id,
+      required this.title,
+      required this.label,
+      required this.description,
+      required this.icon,
+      this.permission,
+    });
+  }
+
+  class AdminDashboard extends StatefulWidget {
+    final AppUser user;
+
+    const AdminDashboard({super.key, required this.user});
+
+    @override
+    State<AdminDashboard> createState() => _AdminDashboardState();
+  }
+
+  class _AdminDashboardState extends State<AdminDashboard> {
+    String _selectedPage = 'overview';
+
+    bool _loggingOut = false;
+
+    bool get _superAdmin => widget.user.role == UserRole.superAdmin;
+
+    String get _roleTitle =>
+        _superAdmin ? 'Super Administrator' : 'Administrator';
+
+    static const _allModules = [
+      _AdminModule(
+        id: 'overview',
+        title: 'Platform Overview',
+        label: 'Overview',
+        description: 'Your platform management workspace.',
+        icon: Icons.dashboard_outlined,
+      ),
+      _AdminModule(
+        id: 'users',
+        title: 'User Management',
+        label: 'Users',
+        description: 'Manage registered renters and property owners.',
+        icon: Icons.people_outline,
+        permission: Permission.manageUsers,
+      ),
+      _AdminModule(
+        id: 'verification',
+        title: 'Owner Verification',
+        label: 'Verify',
+        description: 'Review property owner verification applications.',
+        icon: Icons.verified_user_outlined,
+        permission: Permission.verifyOwners,
+      ),
+      _AdminModule(
+        id: 'properties',
+        title: 'Property Moderation',
+        label: 'Listings',
+        description: 'Review and moderate marketplace properties.',
+        icon: Icons.apartment_outlined,
+        permission: Permission.moderateProperties,
+      ),
+      _AdminModule(
+        id: 'audit',
+        title: 'Audit Logs',
+        label: 'Audit',
+        description: 'Monitor administrative activity and changes.',
+        icon: Icons.history,
+        permission: Permission.viewAuditLogs,
+      ),
+      _AdminModule(
+        id: 'roles',
+        title: 'Role Management',
+        label: 'Roles',
+        description: 'Manage authorized administrative roles.',
+        icon: Icons.security,
+        permission: Permission.assignRoles,
+      ),
+      _AdminModule(
+        id: 'profile',
+        title: 'Administrator Profile',
+        label: 'Profile',
+        description: 'Manage your administrative account.',
+        icon: Icons.person_outline,
+      ),
+    ];
+
+    List<_AdminModule> get _modules {
+      return _allModules.where((module) {
+        final permission = module.permission;
+
+        return permission == null || RBAC.hasPermission(widget.user, permission);
+      }).toList();
+    }
+
+    String get _initials {
+      final names = widget.user.fullName
+          .trim()
+          .split(RegExp(r'\s+'))
+          .where((name) => name.isNotEmpty)
+          .take(2);
+
+      final initials = names.map((name) => name[0].toUpperCase()).join();
+
+      return initials.isEmpty ? 'A' : initials;
+    }
+
+    void _navigate(String page) {
+      final allowed = _modules.any((module) => module.id == page);
+
+      if (!allowed) return;
+
+      setState(() => _selectedPage = page);
+    }
+
+    Future<void> _logout() async {
+      if (_loggingOut) return;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            icon: const Icon(Icons.logout, color: AppColors.gold, size: 38),
+            title: const Text('Sign out?'),
+            content: const Text('You will return to the VRent login portal.'),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, false);
+                },
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, true);
+                },
+                child: const Text('Sign out'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted || confirmed != true) return;
+
+      setState(() => _loggingOut = true);
+
+      try {
+        await AuthService().logout();
+      } catch (_) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Unable to sign out.')));
+      } finally {
+        if (mounted) {
+          setState(() => _loggingOut = false);
+        }
+      }
+    }
+
+    @override
+    Widget build(BuildContext context) {
+      final authorized =
+          !widget.user.isSuspended &&
+          (widget.user.role == UserRole.admin ||
+              widget.user.role == UserRole.superAdmin);
+
+      if (!authorized) {
+        return Scaffold(
+          body: PremiumBackground(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: GlassPanel(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.lock_outline,
+                        size: 56,
+                        color: AppColors.gold,
+                      ),
+                      const SizedBox(height: 20),
+                      Text('Access restricted', style: AppTheme.editorial()),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'An authorized administrative '
+                        'account is required.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      PremiumButton(
+                        label: 'Sign out',
+                        icon: Icons.logout,
+                        loading: _loggingOut,
+                        onPressed: _loggingOut ? null : _logout,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      final modules = _modules;
+
+      final selected = modules.firstWhere(
+        (module) => module.id == _selectedPage,
+        orElse: () => modules.first,
+      );
+
+      final mobileModules = modules
+          .where(
+            (module) => [
+              'overview',
+              'users',
+              'verification',
+              'properties',
+              'profile',
+            ].contains(module.id),
+          )
+          .toList();
+
+      final mobileIndex = mobileModules.indexWhere(
+        (module) => module.id == selected.id,
+      );
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final desktop = constraints.maxWidth >= 900;
+
+          return Scaffold(
+            body: PremiumBackground(
+              child: SafeArea(
+                bottom: false,
+                child: desktop
+                    ? Row(
+                        children: [
+                          PremiumSidebar(
+                            portal: _superAdmin
+                                ? 'Super Admin Portal'
+                                : 'Administration',
+                            userName: widget.user.fullName,
+                            items: modules
+                                .map(
+                                  (module) => PremiumNavItem(
+                                    label: module.title,
+                                    icon: module.icon,
+                                  ),
+                                )
+                                .toList(),
+                            selectedIndex: modules.indexOf(selected),
+                            onChanged: (index) {
+                              _navigate(modules[index].id);
+                            },
+                            onLogout: _logout,
+                          ),
+                          const VerticalDivider(width: 1),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                _header(selected, desktop: true),
+                                Expanded(child: _buildPage(selected)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          _header(selected, desktop: false),
+                          Expanded(child: _buildPage(selected)),
+                          PremiumNavigation(
+                            items: mobileModules
+                                .map(
+                                  (module) => PremiumNavItem(
+                                    label: module.label,
+                                    icon: module.icon,
+                                  ),
+                                )
+                                .toList(),
+                            selectedIndex: mobileIndex < 0 ? 0 : mobileIndex,
+                            onChanged: (index) {
+                              _navigate(mobileModules[index].id);
+                            },
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    Widget _header(_AdminModule selected, {required bool desktop}) {
+      return Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: desktop ? 28 : 18,
+          vertical: 16,
+        ),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.border)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    desktop ? selected.title : 'VRent.',
+                    style: AppTheme.editorial(
+                      fontSize: desktop ? 27 : 32,
+                      color: desktop ? AppColors.ivory : AppColors.gold,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    _superAdmin ? 'SUPER ADMIN PORTAL' : 'ADMINISTRATION PORTAL',
+                    style: AppTheme.eyebrow(),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Management menu',
+              onPressed: _showWorkspaceMenu,
+              icon: const Icon(Icons.grid_view_rounded, color: AppColors.gold),
+            ),
+            const SizedBox(width: 8),
+            Material(
+              color: AppColors.elevated,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => _navigate('profile'),
+                child: CircleAvatar(
+                  radius: 22,
+                  backgroundColor: Colors.transparent,
+                  child: Text(
+                    _initials,
+                    style: const TextStyle(
+                      color: AppColors.gold,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    void _showWorkspaceMenu() {
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: AppColors.surface,
+        showDragHandle: true,
+        builder: (sheetContext) {
+          return SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(20),
+              children: [
+                Text(
+                  'Management workspace',
+                  style: AppTheme.editorial(fontSize: 28),
+                ),
+                const SizedBox(height: 20),
+                ..._modules.map(
+                  (module) => ListTile(
+                    leading: Icon(module.icon, color: AppColors.gold),
+                    title: Text(module.title),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _navigate(module.id);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+
+    Widget _buildPage(_AdminModule module) {
+      final permission = module.permission;
+
+      if (permission != null && !RBAC.hasPermission(widget.user, permission)) {
+        return const Center(child: Text('Access denied.'));
+      }
+
+      switch (module.id) {
+        case 'overview':
+          return _overview();
+
+        case 'users':
+          return AdminUsersScreen(user: widget.user);
+
+        case 'verification':
+          return AdminVerificationScreen(user: widget.user);
+
+        case 'properties':
+          return AdminPropertiesScreen(user: widget.user);
+
+        case 'profile':
+          return _profile();
+
+        default:
+          return _modulePage(module);
+      }
+    }
+
+    Widget _pageContainer(List<Widget> children, {double maximumWidth = 1450}) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 850;
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.all(wide ? 32 : 18),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maximumWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    Widget _overview() {
+      return _pageContainer([
+        Text('ADMINISTRATION COLLECTION', style: AppTheme.eyebrow()),
+        const SizedBox(height: 12),
+        Text('Platform overview.', style: AppTheme.editorial(fontSize: 42)),
+        const SizedBox(height: 12),
+        const Text(
+          'Monitor, manage and protect your '
+          'VRent rental community.',
+          style: TextStyle(color: AppColors.sage, height: 1.6),
+        ),
+        const SizedBox(height: 26),
+
+        _welcomeBanner(),
+
+        const SizedBox(height: 28),
+
+        _statistics(),
+
+        const SizedBox(height: 28),
+
+        Text('Management workspace', style: AppTheme.editorial(fontSize: 30)),
+        const SizedBox(height: 10),
+        const Text(
+          'Administrative modules available to your role.',
+          style: TextStyle(color: AppColors.sage),
+        ),
+        const SizedBox(height: 20),
+
+        _moduleGrid(),
+
+        const SizedBox(height: 30),
+
+        _securityPanel(),
+
+        const SizedBox(height: 30),
+      ]);
+    }
+
+    Widget _welcomeBanner() {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          gradient: AppColors.emeraldGradient,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: AppColors.gold.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(
+                _superAdmin
+                    ? Icons.security
+                    : Icons.admin_panel_settings_outlined,
+                color: AppColors.gold,
+                size: 36,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Welcome, ${widget.user.fullName}.',
+              style: AppTheme.editorial(fontSize: 32),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _roleTitle,
+              style: const TextStyle(
+                color: AppColors.champagne,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Your authorized management modules '
+              'are available from this workspace.',
+              style: TextStyle(color: AppColors.sage, height: 1.6),
+            ),
+            const SizedBox(height: 20),
+            _statusChip(
+              'Administrative role',
+              AppColors.success,
+              Icons.shield_outlined,
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget _statistics() {
+      return const AdminStatisticsPanel();
+    }
+
+    Widget _moduleGrid() {
+      final modules = _modules
+          .where((module) => module.id != 'overview' && module.id != 'profile')
+          .toList();
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 750 ? 2 : 1;
+
+          const spacing = 16.0;
+
+          final width =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+          return Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: modules
+                .map(
+                  (module) => SizedBox(width: width, child: _moduleCard(module)),
+                )
+                .toList(),
+          );
+        },
+      );
+    }
+
+    Widget _moduleCard(_AdminModule module) {
+      return Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _navigate(module.id),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.elevated,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(module.icon, color: AppColors.gold, size: 28),
+                    ),
+                    const Spacer(),
+                    const Icon(
+                      Icons.arrow_outward_rounded,
+                      color: AppColors.gold,
+                      size: 20,
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
+                Text(module.title, style: AppTheme.editorial(fontSize: 24)),
+                const SizedBox(height: 10),
+                Text(
+                  module.description,
+                  style: const TextStyle(color: AppColors.sage, height: 1.6),
+                ),
+                const SizedBox(height: 20),
+
+                _statusChip(
+                  ['users', 'verification', 'properties'].contains(module.id)
+                      ? 'Available'
+                      : 'Integration pending',
+                  ['users', 'verification', 'properties'].contains(module.id)
+                      ? AppColors.success
+                      : AppColors.warning,
+                  ['users', 'verification', 'properties'].contains(module.id)
+                      ? Icons.check_circle_outline
+                      : Icons.schedule,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget _securityPanel() {
+      return GlassPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.shield_outlined, color: AppColors.gold, size: 32),
+            const SizedBox(height: 16),
+            Text('Access & security', style: AppTheme.editorial(fontSize: 27)),
+            const SizedBox(height: 20),
+            _securityItem('Role-based navigation', 'Enabled', AppColors.success),
+            const Divider(),
+            _securityItem(
+              'Administrative read access',
+              'Requires verification',
+              AppColors.warning,
+            ),
+            const Divider(),
+            _securityItem(
+              'Administrative audit logging',
+              'Pending',
+              AppColors.warning,
+            ),
+            const Divider(),
+            _securityItem(
+              'Role management',
+              _superAdmin ? 'Integration pending' : 'Restricted',
+              AppColors.warning,
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget _securityItem(String title, String status, Color color) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Expanded(child: Text(title)),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                status,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget _statusChip(String label, Color color, IconData icon) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget _modulePage(_AdminModule module) {
+      final permission = module.permission;
+
+      if (permission != null && !RBAC.hasPermission(widget.user, permission)) {
+        return const Center(child: Text('Access denied.'));
+      }
+
+      return _pageContainer([
+        Text('MANAGEMENT WORKSPACE', style: AppTheme.eyebrow()),
+        const SizedBox(height: 12),
+        Text(module.title, style: AppTheme.editorial(fontSize: 38)),
+        const SizedBox(height: 12),
+        Text(
+          module.description,
+          style: const TextStyle(color: AppColors.sage, height: 1.6),
+        ),
+        const SizedBox(height: 28),
+        GlassPanel(
+          child: Column(
+            children: [
+              Container(
+                width: 110,
+                height: 110,
+                decoration: const BoxDecoration(
+                  gradient: AppColors.emeraldGradient,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(module.icon, color: AppColors.gold, size: 48),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Workspace prepared.',
+                textAlign: TextAlign.center,
+                style: AppTheme.editorial(fontSize: 30),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'This module is awaiting secure '
+                'Firebase integration. No administrative '
+                'changes can be made yet.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.sage, height: 1.7),
+              ),
+              const SizedBox(height: 24),
+              PremiumButton(
+                label: 'Return to overview',
+                icon: Icons.arrow_back_rounded,
+                outlined: true,
+                onPressed: () => _navigate('overview'),
+              ),
+            ],
+          ),
+        ),
+      ]);
+    }
+
+    Widget _profile() {
+      return _pageContainer([
+        Text('ADMINISTRATIVE ACCOUNT', style: AppTheme.eyebrow()),
+        const SizedBox(height: 12),
+        Text('Your profile.', style: AppTheme.editorial(fontSize: 40)),
+        const SizedBox(height: 26),
+
+        Container(
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            gradient: AppColors.emeraldGradient,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: AppColors.gold),
+          ),
+          child: Column(
+            children: [
+              CircleAvatar(
+                radius: 46,
+                backgroundColor: AppColors.elevated,
+                child: Text(
+                  _initials,
+                  style: AppTheme.editorial(fontSize: 34, color: AppColors.gold),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                widget.user.fullName,
+                textAlign: TextAlign.center,
+                style: AppTheme.editorial(fontSize: 30),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _roleTitle,
+                style: const TextStyle(color: AppColors.champagne),
+              ),
+              const SizedBox(height: 18),
+              _statusChip(
+                'Administrative account',
+                AppColors.success,
+                Icons.shield_outlined,
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 24),
+
+        GlassPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Account information',
+                style: AppTheme.editorial(fontSize: 26),
+              ),
+              const SizedBox(height: 16),
+              _profileItem(
+                Icons.person_outline,
+                'Full name',
+                widget.user.fullName,
+              ),
+              const Divider(),
+              _profileItem(
+                Icons.email_outlined,
+                'Email address',
+                widget.user.email,
+              ),
+              const Divider(),
+              _profileItem(Icons.security, 'Account role', _roleTitle),
+              const Divider(),
+              _profileItem(
+                Icons.check_circle_outline,
+                'Account status',
+                widget.user.isSuspended ? 'Suspended' : 'Active',
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 24),
+
+        GlassPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Authorized permissions',
+                style: AppTheme.editorial(fontSize: 26),
+              ),
+              const SizedBox(height: 18),
+              ..._modules
+                  .where((module) => module.permission != null)
+                  .map(
+                    (module) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.check_circle_outline,
+                        color: AppColors.success,
+                      ),
+                      title: Text(module.title),
+                      subtitle: const Text('Application role permission'),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 24),
+
+        PremiumButton(
+          label: 'Sign out',
+          icon: Icons.logout,
+          outlined: true,
+          loading: _loggingOut,
+          onPressed: _loggingOut ? null : _logout,
+        ),
+
+        const SizedBox(height: 30),
+      ], maximumWidth: 760);
+    }
+
+    Widget _profileItem(IconData icon, String title, String value) {
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon, color: AppColors.gold),
+        title: Text(
+          title,
+          style: const TextStyle(color: AppColors.sage, fontSize: 12),
+        ),
+        subtitle: Text(
+          value,
+          style: const TextStyle(
+            color: AppColors.ivory,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
+  }
+
+  ========== lib\core\security\rbac.dart ==========
+
+  import '../../models/app_user.dart';
+
+  enum Permission {
+    browseProperties,
+    saveProperties,
+    bookRoom,
+    manageProperties,
+    manageBookings,
+    manageTenants,
+    verifyOwners,
+    moderateProperties,
+    manageUsers,
+    assignRoles,
+    viewAuditLogs,
+  }
+
+  class RBAC {
+    RBAC._();
+
+    static const Map<UserRole, Set<Permission>> permissions = {
+      UserRole.renter: {
+        Permission.browseProperties,
+        Permission.saveProperties,
+        Permission.bookRoom,
+      },
+      UserRole.owner: {
+        Permission.browseProperties,
+        Permission.manageProperties,
+        Permission.manageBookings,
+        Permission.manageTenants,
+      },
+      UserRole.admin: {
+        Permission.browseProperties,
+        Permission.verifyOwners,
+        Permission.moderateProperties,
+        Permission.manageUsers,
+        Permission.viewAuditLogs,
+      },
+      UserRole.superAdmin: {
+        Permission.browseProperties,
+        Permission.verifyOwners,
+        Permission.moderateProperties,
+        Permission.manageUsers,
+        Permission.assignRoles,
+        Permission.viewAuditLogs,
+      },
+    };
+
+    static bool hasPermission(AppUser user, Permission permission) {
+      if (user.isSuspended) return false;
+
+      if (user.role == UserRole.owner &&
+          !user.isVerified &&
+          permission == Permission.manageProperties) {
+        return false;
+      }
+
+      return permissions[user.role]?.contains(permission) ?? false;
+    }
+  }
+
+  ========== lib\core\theme\app_theme.dart ==========
+
+  import 'package:material_ui/material_ui.dart';
+  import 'package:google_fonts/google_fonts.dart';
+
+  class AppColors {
+    AppColors._();
+
+    // Existing colors — preserved for compatibility.
+    static const background = Color(0xFF081F19);
+    static const surface = Color(0xFF102E25);
+    static const green = Color(0xFF176B45);
+    static const gold = Color(0xFFC6A15B);
+    static const ivory = Color(0xFFF5F1E8);
+    static const sage = Color(0xFFA9BFB1);
+    static const border = Color(0xFF29483C);
+    static const success = Color(0xFF4CAF80);
+    static const error = Color(0xFFE57373);
+
+    // Premium additions.
+    static const champagne = Color(0xFFE8D5AE);
+    static const elevated = Color(0xFF193D31);
+    static const muted = Color(0xFF78958A);
+    static const terracotta = Color(0xFFB96E55);
+    static const warning = Color(0xFFE6B85C);
+    static const black = Color(0xFF04130F);
+
+    static const goldGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [champagne, gold, Color(0xFFA77B35)],
+    );
+
+    static const emeraldGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF235E46), surface, background],
+    );
+  }
+
+  class AppTheme {
+    AppTheme._();
+
+    static TextStyle editorial({
+      double fontSize = 36,
+      Color color = AppColors.ivory,
+      FontWeight fontWeight = FontWeight.w500,
+    }) {
+      return GoogleFonts.playfairDisplay(
+        fontSize: fontSize,
+        color: color,
+        fontWeight: fontWeight,
+        height: 1.15,
+        letterSpacing: -0.8,
+      );
+    }
+
+    static TextStyle eyebrow({Color color = AppColors.gold}) {
+      return GoogleFonts.manrope(
+        color: color,
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 2.4,
+      );
+    }
+
+    static ThemeData get dark {
+      final base = ThemeData(useMaterial3: true, brightness: Brightness.dark);
+
+      final typography = GoogleFonts.manropeTextTheme(base.textTheme)
+          .apply(bodyColor: AppColors.ivory, displayColor: AppColors.ivory);
+
+      return base.copyWith(
+        scaffoldBackgroundColor: AppColors.background,
+
+        colorScheme: const ColorScheme.dark(
+          primary: AppColors.gold,
+          onPrimary: AppColors.background,
+          secondary: AppColors.sage,
+          onSecondary: AppColors.background,
+          tertiary: AppColors.terracotta,
+          surface: AppColors.surface,
+          onSurface: AppColors.ivory,
+          error: AppColors.error,
+          outline: AppColors.border,
+        ),
+
+        textTheme: typography.copyWith(
+          displayLarge: editorial(fontSize: 60),
+          displayMedium: editorial(fontSize: 48),
+          displaySmall: editorial(fontSize: 36),
+
+          headlineLarge: editorial(fontSize: 32),
+          headlineMedium: editorial(fontSize: 28),
+
+          headlineSmall: GoogleFonts.manrope(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: AppColors.ivory,
+            letterSpacing: -0.5,
+          ),
+
+          titleLarge: GoogleFonts.manrope(
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            color: AppColors.ivory,
+          ),
+
+          titleMedium: GoogleFonts.manrope(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ivory,
+          ),
+
+          bodyLarge: GoogleFonts.manrope(
+            fontSize: 16,
+            height: 1.6,
+            color: AppColors.ivory,
+          ),
+
+          bodyMedium: GoogleFonts.manrope(
+            fontSize: 14,
+            height: 1.6,
+            color: AppColors.ivory,
+          ),
+
+          bodySmall: GoogleFonts.manrope(
+            fontSize: 12,
+            height: 1.5,
+            color: AppColors.sage,
+          ),
+
+          labelLarge: GoogleFonts.manrope(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+
+        appBarTheme: AppBarTheme(
+          backgroundColor: AppColors.background,
+          foregroundColor: AppColors.ivory,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: false,
+          toolbarHeight: 76,
+          titleTextStyle: GoogleFonts.manrope(
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            color: AppColors.ivory,
+            letterSpacing: -0.6,
+          ),
+        ),
+
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.gold,
+            foregroundColor: AppColors.background,
+            disabledBackgroundColor: AppColors.border,
+            disabledForegroundColor: AppColors.muted,
+            minimumSize: const Size(0, 56),
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 18),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            textStyle: GoogleFonts.manrope(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ),
+
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.gold,
+            minimumSize: const Size(0, 52),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+            side: const BorderSide(color: AppColors.gold),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            textStyle: GoogleFonts.manrope(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+        ),
+
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.champagne,
+            textStyle: GoogleFonts.manrope(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+        ),
+
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: AppColors.surface,
+          labelStyle: GoogleFonts.manrope(color: AppColors.sage, fontSize: 14),
+          hintStyle: GoogleFonts.manrope(color: AppColors.muted, fontSize: 14),
+          prefixIconColor: AppColors.gold,
+          suffixIconColor: AppColors.sage,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 20,
+          ),
+          border: _inputBorder(AppColors.border),
+          enabledBorder: _inputBorder(AppColors.border),
+          focusedBorder: _inputBorder(AppColors.gold, width: 1.5),
+          errorBorder: _inputBorder(AppColors.error),
+          focusedErrorBorder: _inputBorder(AppColors.error, width: 1.5),
+          disabledBorder: _inputBorder(AppColors.border),
+        ),
+
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: AppColors.surface,
+          indicatorColor: AppColors.elevated,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          height: 76,
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => GoogleFonts.manrope(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: states.contains(WidgetState.selected)
+                  ? AppColors.gold
+                  : AppColors.sage,
+            ),
+          ),
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              size: 23,
+              color: states.contains(WidgetState.selected)
+                  ? AppColors.gold
+                  : AppColors.sage,
+            ),
+          ),
+        ),
+
+        navigationRailTheme: NavigationRailThemeData(
+          backgroundColor: AppColors.surface,
+          indicatorColor: AppColors.elevated,
+          selectedIconTheme: const IconThemeData(color: AppColors.gold, size: 24),
+          unselectedIconTheme: const IconThemeData(
+            color: AppColors.sage,
+            size: 23,
+          ),
+          selectedLabelTextStyle: GoogleFonts.manrope(
+            color: AppColors.gold,
+            fontWeight: FontWeight.w800,
+          ),
+          unselectedLabelTextStyle: GoogleFonts.manrope(
+            color: AppColors.sage,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+
+        chipTheme: ChipThemeData(
+          backgroundColor: AppColors.surface,
+          selectedColor: AppColors.elevated,
+          disabledColor: AppColors.border,
+          side: const BorderSide(color: AppColors.border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+          labelStyle: GoogleFonts.manrope(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.ivory,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        ),
+
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: AppColors.elevated,
+          contentTextStyle: GoogleFonts.manrope(
+            color: AppColors.ivory,
+            fontWeight: FontWeight.w600,
+          ),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
+
+        dividerColor: AppColors.border,
+
+        dividerTheme: const DividerThemeData(
+          color: AppColors.border,
+          thickness: 1,
+        ),
+
+        iconTheme: const IconThemeData(color: AppColors.sage),
+
+        progressIndicatorTheme: const ProgressIndicatorThemeData(
+          color: AppColors.gold,
+        ),
+
+        tooltipTheme: TooltipThemeData(
+          decoration: BoxDecoration(
+            color: AppColors.elevated,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          textStyle: GoogleFonts.manrope(color: AppColors.ivory, fontSize: 12),
+        ),
+      );
+    }
+
+    static OutlineInputBorder _inputBorder(Color color, {double width = 1}) {
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: color, width: width),
+      );
+    }
+  }
+
+  ========== pubspec.yaml ==========
+
+  name: vrent
+  description: "A new Flutter project."
+  # The following line prevents the package from being accidentally published to
+  # pub.dev using `flutter pub publish`. This is preferred for private packages.
+  publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+
+  # The following defines the version and build number for your application.
+  # A version number is three numbers separated by dots, like 1.2.43
+  # followed by an optional build number separated by a +.
+  # Both the version and the builder number may be overridden in flutter
+  # build by specifying --build-name and --build-number, respectively.
+  # In Android, build-name is used as versionName while build-number used as versionCode.
+  # Read more about Android versioning at https://developer.android.com/studio/publish/versioning
+  # In iOS, build-name is used as CFBundleShortVersionString while build-number is used as CFBundleVersion.
+  # Read more about iOS versioning at
+  # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+  # In Windows, build-name is used as the major, minor, and patch parts
+  # of the product and file versions while build-number is used as the build suffix.
+  version: 1.0.0+1
+
+  environment:
+    sdk: ^3.14.0
+
+  # Dependencies specify other packages that your package needs in order to work.
+  # To automatically upgrade your package dependencies to the latest versions
+  # consider running `flutter pub upgrade --major-versions`. Alternatively,
+  # dependencies can be manually updated by changing the version numbers below to
+  # the latest version available on pub.dev. To see which dependencies have newer
+  # versions available, run `flutter pub outdated`.
+  dependencies:
+    flutter:
+      sdk: flutter
+    material_ui: ^1.13.0
+
+    # The following adds the Cupertino Icons font to your application.
+    # Use with the CupertinoIcons class for iOS style icons.
+    cupertino_icons: ^1.0.8
+    firebase_core: ^5.2.0
+    firebase_auth: ^7.1.0
+    cloud_firestore: ^7.2.0
+    flutter_riverpod: ^3.5.0
+    go_router: ^18.2.0
+    google_fonts: ^9.0.0
+    flutter_animate: ^4.5.2
+    lucide_icons: ^0.257.0
+    image_picker: ^1.2.4
+    cached_network_image: ^4.1.1
+    video_player: ^2.14.1
+    flutter_map: ^8.4.0
+    latlong2: ^0.10.1
+    geolocator: ^14.2.0
+    intl: ^0.20.3
+    fl_chart: ^1.3.2
+    shared_preferences: ^2.5.6
+    shimmer: ^4.0.0
+
+  dev_dependencies:
+    flutter_test:
+      sdk: flutter
+
+    # The "flutter_lints" package below contains a set of recommended lints to
+    # encourage good coding practices. The lint set provided by the package is
+    # activated in the `analysis_options.yaml` file located at the root of your
+    # package. See that file for information about deactivating specific lint
+    # rules and activating additional ones.
+    flutter_lints: ^6.0.0
+
+  # For information on the generic Dart part of this file, see the
+  # following page: https://dart.dev/tools/pub/pubspec
+
+  # The following section is specific to Flutter packages.
+  flutter:
+
+    # The following line ensures that the Material Icons font is
+    # included with your application, so that you can use the icons in
+    # the material Icons class.
+    uses-material-design: true
+
+    assets:
+      - assets/images/
+    # To add assets to your application, add an assets section, like this:
+    # assets:
+    #   - images/a_dot_burr.jpeg
+    #   - images/a_dot_ham.jpeg
+
+    # An image asset can refer to one or more resolution-specific "variants", see
+    # https://flutter.dev/to/resolution-aware-images
+
+    # For details regarding adding assets from package dependencies, see
+    # https://flutter.dev/to/asset-from-package
+
+    # To add custom fonts to your application, add a fonts section here,
+    # in this "flutter" section. Each entry in this list should have a
+    # "family" key with the font family name, and a "fonts" key with a
+    # list giving the asset and other descriptors for the font. For
+    # example:
+    # fonts:
+    #   - family: Schyler
+    #     fonts:
+    #       - asset: fonts/Schyler-Regular.ttf
+    #       - asset: fonts/Schyler-Italic.ttf
+    #         style: italic
+    #   - family: Trajan Pro
+    #     fonts:
+    #       - asset: fonts/TrajanPro.ttf
+    #       - asset: fonts/TrajanPro_Bold.ttf
+    #         weight: 700
+    #
+    # For details regarding fonts from package dependencies,
+    # see https://flutter.dev/to/font-from-package

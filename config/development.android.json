@@ -1,0 +1,7 @@
+{
+  "APP_ENV": "development",
+  "USE_FIREBASE_EMULATORS": "true",
+  "MEDIA_API_URL": "http://10.0.2.2:8787",
+  "ENABLE_VRENT_MESSAGING": "false",
+  "ENABLE_VRENT_PAYMENTS": "false"
+}

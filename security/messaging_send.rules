@@ -1,0 +1,93 @@
+function chatMessagePath(conversationId, messageId) {
+  return /databases/$(database)/documents/conversations/$(conversationId)/messages/$(messageId);
+}
+
+function chatValidMessageId(messageId) {
+  return messageId is string
+    && messageId.size() > 0
+    && messageId.size() <= 128
+    && messageId.matches('[A-Za-z0-9_-]+');
+}
+
+function chatParticipantsActive(data) {
+  return chatEligibleRenter(data.renterId)
+    && chatEligibleOwner(data.ownerId);
+}
+
+function chatValidUnreadCounters(data) {
+  return data.renterUnreadCount is int
+    && data.ownerUnreadCount is int
+    && data.renterUnreadCount >= 0
+    && data.ownerUnreadCount >= 0
+    && data.renterUnreadCount <= 1000000
+    && data.ownerUnreadCount <= 1000000;
+}
+
+function chatValidSendCounters(before, after) {
+  return chatValidUnreadCounters(after)
+    && (
+      (
+        request.auth.uid == before.renterId
+        && after.renterUnreadCount ==
+          before.renterUnreadCount
+        && after.ownerUnreadCount ==
+          before.ownerUnreadCount + 1
+      )
+      ||
+      (
+        request.auth.uid == before.ownerId
+        && after.ownerUnreadCount ==
+          before.ownerUnreadCount
+        && after.renterUnreadCount ==
+          before.renterUnreadCount + 1
+      )
+    );
+}
+
+function chatValidSendUpdate(conversationId) {
+  let before = resource.data;
+  let after = request.resource.data;
+  let messageId = after.lastMessageId;
+  let path = chatMessagePath(conversationId, messageId);
+  let message = getAfter(path).data;
+
+  return chatActiveUser()
+    && chatIsParticipant(before)
+    && chatParticipantsActive(before)
+    && chatValidMessageId(messageId)
+    && after.diff(before).affectedKeys().hasOnly([
+      'lastMessage',
+      'lastMessageId',
+      'lastSenderId',
+      'renterUnreadCount',
+      'ownerUnreadCount',
+      'updatedAt'
+    ])
+    && !exists(path)
+    && existsAfter(path)
+    && chatValidMessage(message, conversationId)
+    && after.lastMessage == message.text
+    && after.lastSenderId == request.auth.uid
+    && after.updatedAt == request.time
+    && chatValidSendCounters(before, after);
+}
+
+function chatCanSendMessage(conversationId, messageId) {
+  let path = chatConversationPath(conversationId);
+  let before = get(path).data;
+  let after = getAfter(path).data;
+
+  return chatCanAccess(conversationId)
+    && chatParticipantsActive(before)
+    && chatValidMessageId(messageId)
+    && chatValidMessage(
+      request.resource.data,
+      conversationId
+    )
+    && before.get('lastMessageId', '') != messageId
+    && after.lastMessageId == messageId
+    && after.lastMessage == request.resource.data.text
+    && after.lastSenderId == request.auth.uid
+    && after.updatedAt == request.time
+    && chatValidSendCounters(before, after);
+}

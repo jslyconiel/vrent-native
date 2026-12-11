@@ -1,0 +1,105 @@
+{
+  "project_info": {
+    "project_number": "1069231216420",
+    "project_id": "vrent-bh",
+    "storage_bucket": "vrent-bh.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1069231216420:android:5838703183abbd3e22c5b1",
+        "android_client_info": {
+          "package_name": "com.example.vrent_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgFm_HGU_1JVWeZf228NoWqiftOMD6hOU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1069231216420:android:7154bcafb2e8968522c5b1",
+        "android_client_info": {
+          "package_name": "com.example.vrent_oroquieta"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgFm_HGU_1JVWeZf228NoWqiftOMD6hOU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1069231216420:android:5bf18bc5ffbf56df22c5b1",
+        "android_client_info": {
+          "package_name": "com.example.vrent_rebuild"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgFm_HGU_1JVWeZf228NoWqiftOMD6hOU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1069231216420:android:95a74cb44b7af0db22c5b1",
+        "android_client_info": {
+          "package_name": "com.vrent.vrent"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgFm_HGU_1JVWeZf228NoWqiftOMD6hOU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1069231216420:android:4339314603fdc84c22c5b1",
+        "android_client_info": {
+          "package_name": "vrent.boarding.rental.house"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgFm_HGU_1JVWeZf228NoWqiftOMD6hOU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

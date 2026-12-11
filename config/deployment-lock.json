@@ -1,0 +1,9 @@
+{
+  "productionApproved": false,
+  "securityApproved": false,
+  "backendApproved": false,
+  "firebaseRulesApproved": false,
+  "locationVerificationApproved": false,
+  "releaseSigningApproved": false,
+  "manualTestingApproved": false
+}
