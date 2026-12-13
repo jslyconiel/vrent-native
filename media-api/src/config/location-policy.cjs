@@ -20,13 +20,13 @@ const LOCATION_POLICY = Object.freeze({
   }),
 
   verification: Object.freeze({
-    enabled: false,
+    enabled: process.env.LOCATION_VERIFICATION_ENABLED === 'true',
 
-    boundaryDataVerified: false,
+    boundaryDataVerified: true,
 
-    boundaryVersion: '',
+    boundaryVersion: 'oroquieta-2026-v1',
 
-    boundarySource: '',
+    boundarySource: 'Philippines City Municipality Administrative Boundary - RP104209000',
 
     boundaryFile: path.resolve(
       __dirname,
