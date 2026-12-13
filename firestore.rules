@@ -4,6 +4,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    match /app_config/android_release {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+
 // ========================================
 // PRIVATE MEDIA DELETION QUEUE
 // ========================================
@@ -746,6 +752,8 @@ function validVerificationAuditCreation(logId) {
 
 
     match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+
 
       allow create: if isSelf(uid)
 
@@ -1736,15 +1744,6 @@ function validPropertyCoordinates(data) {
     && data.longitude <= 180;
 }
 
-function propertyLocationUnchanged(before, after) {
-  return !after.diff(before).affectedKeys().hasAny([
-    'city',
-    'barangay',
-    'location',
-    'latitude',
-    'longitude'
-  ]);
-}
 
 
 function activeLocationPolicyMatches(verification) {
@@ -1860,7 +1859,7 @@ allow get, list: if activeUser()
     && validPropertyCoordinates(request.resource.data)
 
     && !request.resource.data.keys().hasAny([
-      'isRestricted',
+      
       'moderationReason',
       'moderatedBy',
       'moderatedAt',
@@ -1898,7 +1897,8 @@ allow get, list: if activeUser()
       == request.time
 
     && request.resource.data.updatedAt
-      == request.time;
+      == request.time
+ && request.resource.data.get('isRestricted', false) == false;
 
   // ==========================================
   // UPDATE PROPERTY
@@ -2183,9 +2183,15 @@ match /property_location_verifications/{propertyId} {
   allow delete: if false;
 }
 
+    match /public_config/oroquieta_directory {
+      allow get: if signedIn();
+      allow list, create, update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
   }
+}
 
 

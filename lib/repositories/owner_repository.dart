@@ -197,7 +197,10 @@ class OwnerRepository {
   // CREATE OR UPDATE PROPERTY
   // ==========================================
 
-  Future<void> saveProperty({required Room room, required bool editing}) async {
+  Future<String> saveProperty({
+    required Room room,
+    required bool editing,
+  }) async {
     final uid = _uid;
 
     if (room.ownerId != uid) {
@@ -211,17 +214,17 @@ class OwnerRepository {
     if (editing) {
       await _updateProperty(room: room, uid: uid);
 
-      return;
+      return room.id;
     }
 
-    await _createProperty(room: room, uid: uid);
+    return _createProperty(room: room, uid: uid);
   }
 
   // ==========================================
   // CREATE PROPERTY DRAFT
   // ==========================================
 
-  Future<void> _createProperty({
+  Future<String> _createProperty({
     required Room room,
     required String uid,
   }) async {
@@ -236,7 +239,7 @@ class OwnerRepository {
 
     final data = _editableData(room);
 
-    await _rooms.add({
+    final reference = await _rooms.add({
       ...data,
 
       'ownerId': uid,
@@ -251,10 +254,12 @@ class OwnerRepository {
 
       // Every new property starts as a draft.
       'isPublished': false,
+      'isRestricted': false,
 
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    return reference.id;
   }
 
   // ==========================================

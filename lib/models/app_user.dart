@@ -28,8 +28,8 @@ class AppUser {
 
     return AppUser(
       uid: uid,
-      fullName: data['fullName'] as String,
-      email: data['email'] as String,
+      fullName: (data['fullName'] as String? ?? ''),
+      email: (data['email'] as String? ?? ''),
       role: role,
       isVerified: data['isVerified'] == true,
       isSuspended: data['isSuspended'] == true,

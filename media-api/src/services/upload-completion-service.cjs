@@ -491,6 +491,57 @@ async function commitCompletion({
 // COMPLETE UPLOAD
 // ==========================================
 
+async function recoverFailedProcessing(claim) {
+  const sessionRef = db
+    .collection(MEDIA_CONFIG.sessionsCollection)
+    .doc(claim.sessionId);
+
+  const mediaRef = db
+    .collection('rooms')
+    .doc(claim.propertyId)
+    .collection('media')
+    .doc(claim.mediaId);
+
+  await db.runTransaction(async tx => {
+    const [ss, ms] = await Promise.all([
+      tx.get(sessionRef),
+      tx.get(mediaRef)
+    ]);
+
+    const s = ss.data();
+    const m = ms.data();
+
+    if (
+      !s || !m ||
+      s.status !== 'processing' ||
+      s.processingId !== claim.processingId ||
+      !s.expiresAt ||
+      s.expiresAt.toMillis() <= Date.now() ||
+      s.quotaReserved !== true ||
+      s.ownerId !== claim.ownerId ||
+      s.propertyId !== claim.propertyId ||
+      s.mediaId !== claim.mediaId ||
+      m.status !== 'processing' ||
+      m.ownerId !== claim.ownerId ||
+      m.propertyId !== claim.propertyId
+    ) return;
+
+    tx.update(sessionRef, {
+      status: 'pending',
+      processingId: FieldValue.delete(),
+      processingExpiresAt: FieldValue.delete(),
+      finalizedObjectKey: FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp()
+    });
+
+    tx.update(mediaRef, {
+      status: 'pending',
+      errorMessage: 'Processing failed. Retry required.',
+      updatedAt: FieldValue.serverTimestamp()
+    });
+  });
+}
+
 async function completeUpload({
   ownerId,
   sessionId,
@@ -508,6 +559,8 @@ async function completeUpload({
     };
   }
 
+  let verified;
+  try {
   const uploaded =
     await downloadUploadedFile({
       objectKey: claim.objectKey,
@@ -517,7 +570,7 @@ async function completeUpload({
           .maximumBytes,
     });
 
-  const verified = await verifyFile({
+  verified = await verifyFile({
     buffer: uploaded.buffer,
 
     mediaType: claim.mediaType,
@@ -537,6 +590,19 @@ async function completeUpload({
       422,
       'RESERVED_STORAGE_EXCEEDED'
     );
+  }
+
+  } catch (error) {
+    try {
+      await recoverFailedProcessing(claim);
+    } catch (recoveryError) {
+      console.error(
+        'Upload recovery failed:',
+        recoveryError.message
+      );
+    }
+
+    throw error;
   }
 
   const stored = await storeFinalizedFile({

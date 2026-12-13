@@ -275,6 +275,16 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
           ),
 
           IconButton(
+            tooltip: 'Log out',
+            onPressed: _logout,
+            icon: const Icon(
+              Icons.logout_rounded,
+              color: Color(0xFFE57373),
+              size: 24,
+            ),
+          ),
+
+          IconButton(
             tooltip: 'Notifications',
             onPressed: _showNotifications,
             icon: const Icon(
@@ -365,6 +375,25 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
 
               const SizedBox(height: 24),
 
+              OutlinedButton.icon(
+                onPressed: _logout,
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  color: Color(0xFFE57373),
+                ),
+                label: const Text(
+                  'Log out',
+                  style: TextStyle(
+                    color: Color(0xFFE57373),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Color(0xFFE57373)),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+              ),
+              const SizedBox(height: 20),
               _membershipCard(),
 
               const SizedBox(height: 28),

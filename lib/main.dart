@@ -1,3 +1,5 @@
+import 'core/updates/vrent_update_service.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -27,7 +29,7 @@ class VRentApp extends StatelessWidget {
       title: 'VRent',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      home: const AppEntry(),
+      home: const VrentUpdateGate(child: AppEntry()),
     );
   }
 }

@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+
+import '../../features/media/widgets/property_cover_image.dart';
+
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -289,7 +292,13 @@ class _RoomCardState extends State<RoomCard> {
         children: [
           InkWell(
             onTap: widget.onDetails,
-            child: room.imageUrl.isEmpty
+            child: room.id.isNotEmpty
+                ? PropertyCoverImage(
+                    propertyId: room.id,
+                    fallbackImageUrl: room.imageUrl,
+                    borderRadius: 0,
+                  )
+                : room.imageUrl.isEmpty
                 ? _imagePlaceholder()
                 : CachedNetworkImage(
                     imageUrl: room.imageUrl,

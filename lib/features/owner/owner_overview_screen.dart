@@ -63,7 +63,16 @@ class _OwnerOverviewScreenState extends State<OwnerOverviewScreen> {
   }
 
   Future<void> _addProperty() async {
-    if (!_canManage) return;
+    if (!_canManage) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.user.isSuspended ? 'Your account is restricted.' : 'Please contact the administrator to verify your owner account.',
+          ),
+        ),
+      );
+      return;
+    }
 
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -229,7 +238,7 @@ class _OwnerOverviewScreenState extends State<OwnerOverviewScreen> {
           PremiumButton(
             label: 'Add new property',
             icon: Icons.add_rounded,
-            onPressed: _canManage ? _addProperty : null,
+            onPressed: _addProperty,
           ),
         ],
       ),
@@ -354,8 +363,8 @@ class _OwnerOverviewScreenState extends State<OwnerOverviewScreen> {
             icon: Icons.apartment_outlined,
             title: 'Build your portfolio.',
             description: 'Your property listings will appear here.',
-            actionLabel: _canManage ? 'Add property' : null,
-            onAction: _canManage ? _addProperty : null,
+            actionLabel: 'Add property',
+            onAction: _addProperty,
           )
         else ...[
           ...rooms.take(5).map(_propertyTile),
@@ -785,7 +794,7 @@ class _OwnerOverviewScreenState extends State<OwnerOverviewScreen> {
             title: 'Add property',
             description: 'Create a new listing',
             primary: true,
-            onTap: _canManage ? _addProperty : null,
+            onTap: _addProperty,
           ),
           _actionCard(
             icon: Icons.apartment_outlined,

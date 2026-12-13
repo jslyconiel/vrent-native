@@ -1,3 +1,14 @@
+import 'dart:typed_data';
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore;
+
+import '../media/services/image_processing_service.dart';
+import '../media/services/media_upload_service.dart';
+import '../../core/media/media_config.dart';
+
+import 'package:image_picker/image_picker.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:vrent/features/maps/config/service_area_config.dart';
 import 'package:vrent/features/maps/data/oroquieta_barangays.dart';
 import 'package:vrent/features/maps/services/property_location_policy.dart';
@@ -34,6 +45,123 @@ class PropertyFormScreen extends StatefulWidget {
 
 class _PropertyFormScreenState extends State<PropertyFormScreen> {
   final _repository = OwnerRepository();
+  final ImagePicker _galleryPicker = ImagePicker();
+
+  XFile? _selectedPhoto;
+  XFile? _selectedVideo;
+  Uint8List? _selectedPhotoBytes;
+
+  bool _pickingMedia = false;
+  StreamSubscription<dynamic>? _directorySubscription;
+  List<String>? _remoteSchools;
+  List<String>? _remoteLandmarks;
+  String? _savedDraftId;
+  String _saveStatus = '';
+
+  List<String>? _directoryList(dynamic value, String other) {
+    if (value is! List || value.isEmpty || value.length > 250) return null;
+    final names = value
+        .whereType<String>()
+        .map((v) => v.trim())
+        .where((v) => v.isNotEmpty && v.length <= 150)
+        .toSet();
+    if (names.isEmpty) return null;
+    return [...names, if (!names.contains(other)) other];
+  }
+
+  static const _nearbySchools = <String>[
+    // COLLEGES AND UNIVERSITIES
+    'University of Science and Technology of Southern Philippines - Oroquieta Campus (USTP)',
+    'Misamis University - Oroquieta Campus (MU)',
+    'Southern Capital Colleges (SCC)',
+    'Dr. Solomon U. Molina College (DSUMC)',
+
+    // PUBLIC NATIONAL HIGH SCHOOLS
+    'Misamis Occidental National High School (MONHS)',
+    'Misamis Occidental Science and Technology High School (MOSTHS)',
+    'Bunga National High School',
+    'Rizal National High School',
+    'Senote National High School',
+    'Talairon National High School',
+    'Oroquieta City National High School - Villaflor Campus',
+
+    // PUBLIC INTEGRATED SCHOOLS
+    'Apil Integrated School',
+    'Clarin Settlement Integrated School',
+    'Dullan Integrated School',
+    'Langcangan Central Integrated School',
+    'Mobod Integrated School',
+    'Sebucal Integrated School',
+    'Taboc Integrated School',
+    'Tipan Integrated School',
+
+    // PRIVATE HIGH SCHOOLS
+    'Anchor of Hope Baptist Christian School',
+    'Deor & Dune Academe School of Technology',
+    'Firm Foundation Christian Academy',
+    'Holy Rosary School of Oroquieta City',
+    'Stella Maris College',
+
+    // SENIOR HIGH AND TECHNICAL INSTITUTIONS
+    'Bless Tribal School Foundation - Oroquieta Campus',
+    'C-LAN Institute of Technology',
+    'Misamis Occidental Technological Institute',
+    'National Institute for Technical Excellence',
+    'Southeast Asian Institute - Oroquieta Campus',
+
+    // ADDITIONAL OPTIONS
+    'No nearby school',
+    'Other school in Oroquieta City',
+  ];
+
+  static const _nearbyLandmarks = <String>[
+    'Oroquieta City Hall',
+    'Oroquieta City Plaza',
+    'Oroquieta City Public Market',
+    'Other landmark in Oroquieta City',
+  ];
+
+  Widget _nearbyChoice({
+    required String label,
+    required TextEditingController controller,
+    required List<String> choices,
+    required IconData icon,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: choices.contains(controller.text)
+              ? controller.text
+              : null,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+          items: choices.map((choice) {
+            return DropdownMenuItem<String>(
+              value: choice,
+              child: Text(choice, overflow: TextOverflow.ellipsis, maxLines: 1),
+            );
+          }).toList(),
+          onChanged: _saving
+              ? null
+              : (value) {
+                  if (value == null) return;
+
+                  setState(() {
+                    controller.text = value.startsWith('Other ') ? '' : value;
+                  });
+                },
+        ),
+        const SizedBox(height: 12),
+        _field(
+          controller,
+          'Specify $label',
+          hint: 'Select above or enter a custom name',
+          maxLength: 150,
+        ),
+      ],
+    );
+  }
 
   final _locationPolicy = const PropertyLocationPolicy();
 
@@ -140,6 +268,26 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   @override
   void initState() {
     super.initState();
+    _directorySubscription = FirebaseFirestore.instance
+        .collection('public_config')
+        .doc('oroquieta_directory')
+        .snapshots()
+        .listen((snapshot) {
+          final data = snapshot.data();
+          if (!mounted || data == null || data['city'] != 'Oroquieta City') {
+            return;
+          }
+          setState(() {
+            _remoteSchools = _directoryList(
+              data['schools'],
+              'Other school in Oroquieta City',
+            );
+            _remoteLandmarks = _directoryList(
+              data['landmarks'],
+              'Other landmark in Oroquieta City',
+            );
+          });
+        }, onError: (Object _) {});
 
     final room = widget.room;
 
@@ -219,6 +367,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
   @override
   void dispose() {
+    _directorySubscription?.cancel();
     _totalSlots.removeListener(_syncInitialAvailability);
 
     for (final controller in [
@@ -395,7 +544,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   }
 
   void _next() {
-    if (_saving || !_validateStep(_step)) return;
+    if (_saving || _pickingMedia || !_validateStep(_step)) return;
 
     if (_step < 4) {
       FocusScope.of(context).unfocus();
@@ -475,20 +624,9 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     });
   }
 
-  void _updatePreview() {
-    final value = _imageUrl.text.trim();
-
-    final error = _validUrl(value);
-
-    if (error != null) {
-      _message(error);
-      return;
-    }
-
-    setState(() => _previewUrl = value);
-  }
-
   Future<void> _save() async {
+    if (_pickingMedia) return;
+
     if (_saving) return;
 
     if (!_canManage) {
@@ -535,7 +673,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       final previous = widget.room;
 
       final room = Room(
-        id: previous?.id ?? '',
+        id: previous?.id ?? _savedDraftId ?? '',
         title: _title.text.trim(),
         type: _type,
         location: _location.text.trim(),
@@ -566,19 +704,82 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         isPublished: previous?.isPublished ?? false,
       );
 
-      await _repository.saveProperty(room: room, editing: _editing);
+      final propertyId = await _repository.saveProperty(
+        room: room,
+        editing: _editing || _savedDraftId != null,
+      );
+      _savedDraftId = propertyId;
+      if (!mounted) return;
+      if (_selectedPhoto != null) {
+        if (!MediaConfig.isConfigured) {
+          _message(
+            'Draft saved. Photo remains selected; online storage is not configured.',
+          );
+          return;
+        }
+        final uploader = MediaUploadService();
+        try {
+          final photo = _selectedPhoto!;
+          final prepared = await const ImageProcessingService().prepareImage(
+            bytes: await photo.readAsBytes(),
+            fileName: photo.name,
+          );
+          final result = await uploader.uploadMedia(
+            propertyId: propertyId,
+            media: prepared,
+            onProgress: (progress) {
+              if (mounted) setState(() => _saveStatus = progress.stage.name);
+            },
+          );
+          if (!mounted) return;
+          if (!result.isCompleted) {
+            _message(
+              'Draft saved. Photo upload failed: ${result.errorMessage ?? "Try again."}',
+            );
+            return;
+          }
+          setState(() {
+            _selectedPhoto = null;
+            _selectedPhotoBytes = null;
+          });
+        } catch (_) {
+          _message('Draft saved. Photo upload could not complete. Try again.');
+          return;
+        } finally {
+          uploader.dispose();
+        }
+      }
+      if (_selectedVideo != null) {
+        _message(
+          'Draft saved. Video upload is not enabled; your selection is retained while this form is open.',
+        );
+        return;
+      }
 
       if (!mounted) return;
 
       Navigator.of(context).pop(true);
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') {
+        _message(
+          'Property saving denied. Check owner verification '
+          'and Firebase security permissions.',
+        );
+      } else if (error.code == 'unavailable') {
+        _message('Firebase is unavailable. Check your internet connection.');
+      } else {
+        _message('Unable to save property (${error.code}).');
+      }
+    } on StateError catch (error) {
+      _message(error.message.toString());
     } catch (_) {
-      _message(
-        'Unable to save the property. '
-        'Check your connection and permissions.',
-      );
+      _message('Unexpected error while saving property.');
     } finally {
       if (mounted) {
-        setState(() => _saving = false);
+        setState(() {
+          _saving = false;
+          _saveStatus = '';
+        });
       }
     }
   }
@@ -1005,15 +1206,17 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         validator: (value) => _required(value, maximum: 250),
       ),
 
-      _field(
-        _school,
-        'Nearby school in Oroquieta City',
+      _nearbyChoice(
+        label: 'Nearby school',
+        controller: _school,
+        choices: _remoteSchools ?? _nearbySchools,
         icon: Icons.school_outlined,
       ),
 
-      _field(
-        _landmark,
-        'Nearby landmark in Oroquieta City',
+      _nearbyChoice(
+        label: 'Nearby landmark',
+        controller: _landmark,
+        choices: _remoteLandmarks ?? _nearbyLandmarks,
         icon: Icons.flag_outlined,
       ),
 
@@ -1251,49 +1454,194 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     ];
   }
 
+  Future<void> _pickGalleryPhoto() async {
+    if (_saving || _pickingMedia || !_canManage) return;
+
+    setState(() => _pickingMedia = true);
+
+    try {
+      final photo = await _galleryPicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 85,
+      );
+
+      if (photo == null || !mounted) return;
+
+      if (await photo.length() > 10 * 1024 * 1024) {
+        _message('Please select a photo smaller than 10 MB.');
+        return;
+      }
+
+      final bytes = await photo.readAsBytes();
+
+      if (!mounted) return;
+
+      setState(() {
+        _selectedPhoto = photo;
+        _selectedPhotoBytes = bytes;
+      });
+    } catch (_) {
+      _message('Unable to open the photo gallery.');
+    } finally {
+      if (mounted) {
+        setState(() => _pickingMedia = false);
+      }
+    }
+  }
+
+  Future<void> _pickGalleryVideo() async {
+    if (_saving || _pickingMedia || !_canManage) return;
+
+    setState(() => _pickingMedia = true);
+
+    try {
+      final video = await _galleryPicker.pickVideo(source: ImageSource.gallery);
+
+      if (video == null || !mounted) return;
+
+      final length = await video.length();
+
+      if (length > 50 * 1024 * 1024) {
+        _message('Please select a video smaller than 50 MB.');
+        return;
+      }
+
+      if (!mounted) return;
+
+      setState(() => _selectedVideo = video);
+    } catch (_) {
+      _message('Unable to open the video gallery.');
+    } finally {
+      if (mounted) {
+        setState(() => _pickingMedia = false);
+      }
+    }
+  }
+
   List<Widget> _mediaInformation() {
     return [
-      _imagePreview(),
+      Text('Property photograph', style: AppTheme.editorial(fontSize: 24)),
+      const SizedBox(height: 14),
+
+      if (_selectedPhotoBytes != null)
+        ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: AspectRatio(
+            aspectRatio: 1.65,
+            child: Image.memory(_selectedPhotoBytes!, fit: BoxFit.cover),
+          ),
+        )
+      else
+        _imagePreview(),
+
+      const SizedBox(height: 16),
+
+      PremiumButton(
+        label: _selectedPhoto == null
+            ? 'Choose photo from gallery'
+            : 'Replace photograph',
+        icon: Icons.photo_library_outlined,
+        onPressed: _saving || _pickingMedia || !_canManage
+            ? null
+            : _pickGalleryPhoto,
+      ),
+
+      if (_selectedPhoto != null)
+        TextButton.icon(
+          onPressed: _saving || _pickingMedia
+              ? null
+              : () {
+                  setState(() {
+                    _selectedPhoto = null;
+                    _selectedPhotoBytes = null;
+                  });
+                },
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('Remove selected photo'),
+        ),
+
+      const SizedBox(height: 28),
+
+      Text('Property video', style: AppTheme.editorial(fontSize: 24)),
+
+      const SizedBox(height: 14),
+
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.elevated,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.video_library_outlined,
+              size: 48,
+              color: AppColors.gold,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _selectedVideo?.name ?? 'Select a property walkthrough video',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Maximum file size: 50 MB',
+              style: TextStyle(color: AppColors.sage, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+
+      const SizedBox(height: 16),
+
+      PremiumButton(
+        label: _selectedVideo == null
+            ? 'Choose video from gallery'
+            : 'Replace video',
+        icon: Icons.video_library_outlined,
+        outlined: true,
+        onPressed: _saving || _pickingMedia || !_canManage
+            ? null
+            : _pickGalleryVideo,
+      ),
+
+      if (_selectedVideo != null)
+        TextButton.icon(
+          onPressed: _saving || _pickingMedia
+              ? null
+              : () {
+                  setState(() => _selectedVideo = null);
+                },
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('Remove selected video'),
+        ),
+
+      if (_pickingMedia)
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: LinearProgressIndicator(),
+        ),
 
       const SizedBox(height: 20),
 
-      _field(
-        _imageUrl,
-        'Property image URL',
-        hint: 'https://...',
-        icon: Icons.image_outlined,
-        keyboardType: TextInputType.url,
-        validator: _validUrl,
-      ),
-
-      PremiumButton(
-        label: 'Preview photograph',
-        icon: Icons.visibility_outlined,
-        outlined: true,
-        onPressed: _saving ? null : _updatePreview,
-      ),
-
-      const SizedBox(height: 24),
-
-      _field(
-        _videoUrl,
-        'Property video URL',
-        hint: 'https://...',
-        icon: Icons.video_library_outlined,
-        keyboardType: TextInputType.url,
-        validator: _validUrl,
-      ),
-
-      const Text(
-        'Direct photo and video uploads will be '
-        'implemented in the media storage phase.',
-        style: TextStyle(color: AppColors.sage, fontSize: 12, height: 1.6),
-      ),
+      if (_selectedPhoto != null || _selectedVideo != null)
+        const Text(
+          'Photos upload after the draft is saved when the server is ready. '
+          'Video upload is not yet enabled. Unuploaded selections remain '
+          'in this form only.',
+          style: TextStyle(
+            color: AppColors.champagne,
+            fontSize: 12,
+            height: 1.6,
+          ),
+        ),
 
       const SizedBox(height: 30),
-
       const Divider(),
-
       const SizedBox(height: 24),
 
       _review(),
@@ -1355,7 +1703,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         ? 'Not specified'
         : NumberFormat.currency(
             locale: 'en_PH',
-            symbol: 'â‚±',
+            symbol: '\u20B1',
             decimalDigits: 0,
           ).format(price);
 
@@ -1481,13 +1829,27 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
                     flex: 2,
                     child: PremiumButton(
                       label: _step == 4
-                          ? (_editing ? 'Save changes' : 'Create draft')
+                          ? (_saving && _saveStatus.isNotEmpty
+                                ? _saveStatus
+                                : (_editing || _savedDraftId != null
+                                      ? 'Save changes'
+                                      : 'Save property draft'))
                           : 'Continue',
                       icon: _step == 4
                           ? Icons.save_outlined
                           : Icons.arrow_forward_rounded,
                       loading: _saving,
-                      onPressed: _saving || !_canManage ? null : _next,
+                      onPressed: _saving
+                          ? null
+                          : () {
+                              if (!_canManage) {
+                                _message(
+                                  'Your owner account must be verified and active.',
+                                );
+                                return;
+                              }
+                              _next();
+                            },
                     ),
                   ),
                 ],

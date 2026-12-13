@@ -128,17 +128,6 @@ class _RenterDashboardState extends State<RenterDashboard> {
             RenterBookingsScreen(user: widget.user),
 
             PremiumEmptyState(
-              icon: Icons.calendar_month_outlined,
-              title: 'Your next chapter awaits.',
-              description:
-                  'Your upcoming stays and rental bookings '
-                  'will appear here when booking management '
-                  'becomes available.',
-              actionLabel: 'Discover properties',
-              onAction: () => _navigate(0),
-            ),
-
-            PremiumEmptyState(
               icon: Icons.chat_bubble_outline,
               title: 'Start a conversation.',
               description:
@@ -231,11 +220,15 @@ class _RenterDashboardState extends State<RenterDashboard> {
 
             const SizedBox(width: 12),
 
-            Text(
-              'VRent.',
-              style: AppTheme.editorial(
-                fontSize: 30,
-                color: AppColors.champagne,
+            Expanded(
+              child: Text(
+                'VRent.',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.editorial(
+                  fontSize: 25,
+                  color: AppColors.champagne,
+                ),
               ),
             ),
           ] else
@@ -255,7 +248,15 @@ class _RenterDashboardState extends State<RenterDashboard> {
               ),
             ),
 
-          if (!desktop) const Spacer(),
+          IconButton(
+            tooltip: 'Log out',
+            onPressed: _logout,
+            icon: const Icon(
+              Icons.logout_rounded,
+              color: Color(0xFFE57373),
+              size: 24,
+            ),
+          ),
 
           IconButton(
             tooltip: 'Notifications',
@@ -364,6 +365,25 @@ class _RenterDashboardState extends State<RenterDashboard> {
 
               const SizedBox(height: 28),
 
+              OutlinedButton.icon(
+                onPressed: _logout,
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  color: Color(0xFFE57373),
+                ),
+                label: const Text(
+                  'Log out',
+                  style: TextStyle(
+                    color: Color(0xFFE57373),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Color(0xFFE57373)),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+              ),
+              const SizedBox(height: 20),
               _membershipCard(),
 
               const SizedBox(height: 28),

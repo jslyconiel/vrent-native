@@ -3056,7 +3056,4 @@ match /property_location_verifications/{propertyId} {
       allow read, write: if false;
     }
   }
-
-
-
-
+}

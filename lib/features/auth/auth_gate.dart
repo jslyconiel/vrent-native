@@ -68,8 +68,8 @@ class _AuthGateState extends State<AuthGate> {
           stream: _profileStream,
           builder: (context, profileSnapshot) {
             if (profileSnapshot.hasError) {
-              return const _AccessMessage(
-                message: 'Unable to retrieve your profile.',
+              return _AccessMessage(
+                message: 'Profile retrieval failed: ${profileSnapshot.error}',
               );
             }
 

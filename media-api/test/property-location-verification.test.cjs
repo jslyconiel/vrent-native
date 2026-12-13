@@ -102,8 +102,8 @@ test('rejects duplicate barangays', () => {
   });
 });
 
-test('production directory remains unavailable', () => {
-  assert.equal(isBarangayDirectoryReady(), false);
+test('configured Oroquieta directory is available', () => {
+  assert.equal(isBarangayDirectoryReady(), true);
 });
 
 test('accepts authenticated UID', () => {

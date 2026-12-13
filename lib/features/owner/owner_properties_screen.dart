@@ -429,8 +429,8 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           description:
                               'Create your first property '
                               'listing to get started.',
-                          actionLabel: _canManage ? 'Add property' : null,
-                          onAction: _canManage ? () => _openForm() : null,
+                          actionLabel: 'Add property',
+                          onAction: () => _openForm(),
                         )
                       else if (filtered.isEmpty)
                         PremiumEmptyState(
@@ -484,7 +484,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
         PremiumButton(
           label: 'Add new property',
           icon: Icons.add_rounded,
-          onPressed: _canManage ? () => _openForm() : null,
+          onPressed: () => _openForm(),
         ),
       ],
     );
