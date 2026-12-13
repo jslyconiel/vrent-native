@@ -129,3 +129,13 @@ config/*.local.json
 .vscode/
 *.iml
 
+
+# Private backend credentials
+.env
+.env.*
+*.bak
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+node_modules/
+media-functions/
