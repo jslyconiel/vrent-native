@@ -9,6 +9,8 @@ import '../../shared/widgets/premium_navigation.dart';
 import '../../shared/widgets/premium_empty_state.dart';
 import '../../shared/widgets/premium_button.dart';
 import '../../shared/widgets/glass_panel.dart';
+import '../messaging/widgets/dashboard_inbox.dart';
+import '../notifications/widgets/notification_bell.dart';
 
 import 'explore_screen.dart';
 import 'renter_bookings_screen.dart';
@@ -127,15 +129,10 @@ class _RenterDashboardState extends State<RenterDashboard> {
 
             RenterBookingsScreen(user: widget.user),
 
-            PremiumEmptyState(
-              icon: Icons.chat_bubble_outline,
-              title: 'Start a conversation.',
-              description:
-                  'Your conversations with property owners '
-                  'will appear here when messaging becomes '
-                  'available.',
-              actionLabel: 'Explore properties',
-              onAction: () => _navigate(0),
+            DashboardInbox(
+              currentUserId: widget.user.uid,
+              isOwner: false,
+              isSuspended: widget.user.isSuspended,
             ),
 
             _buildProfile(),
@@ -258,14 +255,10 @@ class _RenterDashboardState extends State<RenterDashboard> {
             ),
           ),
 
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: _showNotifications,
-            icon: const Icon(
-              Icons.notifications_none_rounded,
-              color: AppColors.gold,
-              size: 27,
-            ),
+          NotificationBell(
+            currentUserId: widget.user.uid,
+            isSuspended: widget.user.isSuspended,
+            size: 44,
           ),
 
           const SizedBox(width: 12),
@@ -312,7 +305,6 @@ class _RenterDashboardState extends State<RenterDashboard> {
 
     return (names.first[0] + names.last[0]).toUpperCase();
   }
-
   void _showNotifications() {
     showModalBottomSheet<void>(
       context: context,

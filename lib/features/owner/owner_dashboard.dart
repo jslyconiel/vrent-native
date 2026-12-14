@@ -9,6 +9,8 @@ import '../../shared/widgets/premium_navigation.dart';
 import '../../shared/widgets/premium_empty_state.dart';
 import '../../shared/widgets/premium_button.dart';
 import '../../shared/widgets/glass_panel.dart';
+import '../messaging/widgets/dashboard_inbox.dart';
+import '../notifications/widgets/notification_bell.dart';
 
 import 'owner_overview_screen.dart';
 import 'owner_applicants_screen.dart';
@@ -158,14 +160,10 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             OwnerApplicantsScreen(user: widget.user),
 
             // INDEX 3 — INBOX
-            PremiumEmptyState(
-              icon: Icons.chat_bubble_outline,
-              title: 'Your conversations.',
-              description:
-                  'Real-time renter conversations '
-                  'will be available in the messaging phase.',
-              actionLabel: 'Return to dashboard',
-              onAction: () => _navigate(0),
+            DashboardInbox(
+              currentUserId: widget.user.uid,
+              isOwner: true,
+              isSuspended: widget.user.isSuspended,
             ),
 
             // INDEX 4 — PROFILE
@@ -284,14 +282,10 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             ),
           ),
 
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: _showNotifications,
-            icon: const Icon(
-              Icons.notifications_none_rounded,
-              color: AppColors.gold,
-              size: 27,
-            ),
+          NotificationBell(
+            currentUserId: widget.user.uid,
+            isSuspended: widget.user.isSuspended,
+            size: 44,
           ),
 
           const SizedBox(width: 10),
@@ -321,7 +315,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       ),
     );
   }
-
   // ==========================================
   // NOTIFICATIONS
   // ==========================================

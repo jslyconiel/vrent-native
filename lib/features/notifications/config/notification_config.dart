@@ -1,7 +1,7 @@
 class NotificationConfig {
   NotificationConfig._();
 
-  static const bool enabled = false;
+  static const bool enabled = true;
 
   static const bool pushNotificationsEnabled = false;
 

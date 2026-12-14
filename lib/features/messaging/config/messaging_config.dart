@@ -1,8 +1,7 @@
 class MessagingConfig {
   MessagingConfig._();
 
-  // Keep false until security validation is complete.
-  static const bool enabled = false;
+  static const bool enabled = true;
 
   static const bool textMessagesEnabled = true;
 
