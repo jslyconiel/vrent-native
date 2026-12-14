@@ -1,64 +1,141 @@
 const {
-  S3Client,
-} = require('@aws-sdk/client-s3');
+  v2: cloudinary,
+} = require('cloudinary');
+
+// ==========================================
+// CLOUDINARY CONFIGURATION
+// ==========================================
 
 const required = [
-  'B2_KEY_ID',
-  'B2_APPLICATION_KEY',
-  'B2_BUCKET_NAME',
-  'B2_ENDPOINT',
-  'B2_REGION',
+  'CLOUDINARY_CLOUD_NAME',
+  'CLOUDINARY_API_KEY',
+  'CLOUDINARY_API_SECRET',
 ];
 
-for (const key of required) {
-  const value = process.env[key];
+let configured = false;
+
+function getStorageConfig() {
+  for (const key of required) {
+    const value = process.env[key];
+
+    if (
+      !value ||
+      value.startsWith('YOUR_')
+    ) {
+      throw new Error(
+        `Missing storage configuration: ${key}`
+      );
+    }
+  }
+
+  const cloudName =
+    process.env.CLOUDINARY_CLOUD_NAME;
+
+  const apiKey =
+    process.env.CLOUDINARY_API_KEY;
+
+  const apiSecret =
+    process.env.CLOUDINARY_API_SECRET;
+
+  if (!configured) {
+    cloudinary.config({
+      cloud_name: cloudName,
+      api_key: apiKey,
+      api_secret: apiSecret,
+      secure: true,
+    });
+
+    configured = true;
+  }
+
+  return {
+    cloudinary,
+
+    cloudName,
+
+    apiKey,
+
+    apiSecret,
+
+    // Authenticated assets are only deliverable
+    // through signed URLs, matching the previous
+    // private-bucket behaviour.
+    assetType:
+      process.env.CLOUDINARY_ASSET_TYPE ||
+      'authenticated',
+
+    // Optional folder prefix for the public ID.
+    // The Firestore objectKey stays unchanged.
+    folder: (
+      process.env.CLOUDINARY_FOLDER || ''
+    ).replace(/^\/+|\/+$/g, ''),
+  };
+}
+
+// ==========================================
+// OBJECT KEY MAPPING
+// ==========================================
+
+function extensionOf(objectKey) {
+  const match = /\.([A-Za-z0-9]+)$/.exec(
+    objectKey
+  );
+
+  return match
+    ? match[1].toLowerCase()
+    : '';
+}
+
+function toPublicId(objectKey) {
+  const withoutExtension = objectKey.replace(
+    /\.[A-Za-z0-9]+$/,
+    ''
+  );
+
+  const { folder } = getStorageConfig();
+
+  return folder
+    ? `${folder}/${withoutExtension}`
+    : withoutExtension;
+}
+
+function resourceTypeOf(objectKey) {
+  const extension = extensionOf(objectKey);
 
   if (
-    !value
-    || value.startsWith('YOUR_')
+    [
+      'jpg',
+      'jpeg',
+      'png',
+      'webp',
+      'gif',
+      'avif',
+      'heic',
+      'heif',
+    ].includes(extension)
   ) {
-    throw new Error(
-      `Missing storage configuration: ${key}`
-    );
+    return 'image';
   }
+
+  if (
+    [
+      'mp4',
+      'mov',
+      'webm',
+      'm4v',
+      'avi',
+      'mkv',
+    ].includes(extension)
+  ) {
+    return 'video';
+  }
+
+  return 'raw';
 }
-
-const endpoint = new URL(
-  process.env.B2_ENDPOINT
-);
-
-if (endpoint.protocol !== 'https:') {
-  throw new Error(
-    'Storage endpoint must use HTTPS.'
-  );
-}
-
-const bucket =
-  process.env.B2_BUCKET_NAME;
-
-const storage = new S3Client({
-  region: process.env.B2_REGION,
-
-  endpoint: endpoint.toString(),
-
-  forcePathStyle: true,
-
-  credentials: {
-    accessKeyId:
-      process.env.B2_KEY_ID,
-
-    secretAccessKey:
-      process.env.B2_APPLICATION_KEY,
-  },
-
-  requestChecksumCalculation:
-    'WHEN_REQUIRED',
-
-  responseChecksumValidation:
-    'WHEN_REQUIRED',
-});
 
 module.exports = {
-  storage,
-  bucket,
+  getStorageConfig,
+  extensionOf,
+  toPublicId,
+  resourceTypeOf,
 };

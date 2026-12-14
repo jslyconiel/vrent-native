@@ -3,21 +3,12 @@ const {
 } = require('firebase-admin/firestore');
 
 const {
-  GetObjectCommand,
-} = require('@aws-sdk/client-s3');
-
-const {
-  getSignedUrl,
-} = require('@aws-sdk/s3-request-presigner');
-
-const {
   db,
 } = require('../config/firebase.cjs');
 
 const {
-  storage,
-  bucket,
-} = require('../config/storage.cjs');
+  createReadUrl,
+} = require('./storage-service.cjs');
 
 const {
   validPropertyId,
@@ -479,20 +470,9 @@ async function getMediaViewingUrl({
 
   const expiresIn = 300;
 
-  const command = new GetObjectCommand({
-    Bucket: bucket,
-
-    Key: authorizedMedia.objectKey,
-
-    VersionId: authorizedMedia.versionId,
-  });
-
-  const url = await getSignedUrl(
-    storage,
-    command,
-    {
-      expiresIn,
-    },
+  const url = await createReadUrl(
+    authorizedMedia.objectKey,
+    authorizedMedia.versionId,
   );
 
   return {

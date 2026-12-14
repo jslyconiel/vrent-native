@@ -35,7 +35,7 @@ class MediaViewingUrl {
     final host = url.host.toLowerCase();
 
     if (url.scheme != 'https' ||
-        !host.endsWith('.backblazeb2.com') ||
+        host != 'res.cloudinary.com' ||
         url.userInfo.isNotEmpty ||
         url.hasFragment ||
         (url.hasPort && url.port != 443)) {

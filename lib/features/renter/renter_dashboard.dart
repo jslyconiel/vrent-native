@@ -197,6 +197,20 @@ class _RenterDashboardState extends State<RenterDashboard> {
       ),
       child: Row(
         children: [
+          IconButton(
+            tooltip: _selectedIndex == 0 ? 'Back' : 'Back to Explore',
+            onPressed: _selectedIndex == 0
+                ? () => Navigator.maybePop(context)
+                : () => _navigate(0),
+            icon: const Icon(
+              Icons.arrow_back_rounded,
+              color: AppColors.gold,
+              size: 24,
+            ),
+          ),
+
+          const SizedBox(width: 8),
+
           if (!desktop) ...[
             Container(
               width: 42,
@@ -247,31 +261,6 @@ class _RenterDashboardState extends State<RenterDashboard> {
             currentUserId: widget.user.uid,
             isSuspended: widget.user.isSuspended,
             size: 44,
-          ),
-
-          const SizedBox(width: 12),
-
-          Material(
-            color: AppColors.elevated,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => _navigate(4),
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Center(
-                  child: Text(
-                    _initials(),
-                    style: const TextStyle(
-                      color: AppColors.champagne,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ),
         ],
       ),
@@ -441,9 +430,76 @@ class _RenterDashboardState extends State<RenterDashboard> {
                 ),
               ),
 
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
 
-              const SizedBox(height: 24),
+              Text(
+                'Verification & security',
+                style: AppTheme.editorial(fontSize: 26),
+              ),
+
+              const SizedBox(height: 16),
+
+              GlassPanel(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  children: [
+                    _profileTile(
+                      Icons.verified_outlined,
+                      'Verification',
+                      widget.user.isVerified
+                          ? 'Verified renter'
+                          : 'Verification pending',
+                    ),
+
+                    const Divider(),
+
+                    _profileTile(
+                      Icons.lock_outline,
+                      'Sign-in method',
+                      'Email and password',
+                    ),
+
+                    const Divider(),
+
+                    _profileTile(
+                      Icons.devices_outlined,
+                      'Active session',
+                      'This device',
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 28),
+
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _logout,
+                  icon: const Icon(Icons.logout_rounded),
+                  label: const Text('Sign out'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    side: BorderSide(
+                      color: AppColors.error.withValues(alpha: 0.5),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              const Text(
+                'You will be returned to the sign-in screen.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
+
+              const SizedBox(height: 32),
 
               Text(
                 'VRENT · THE LIVING COLLECTION',

@@ -442,6 +442,9 @@ function validRoleAuditCreation(logId) {
         'latitude',
         'longitude',
         'isPublished',
+        'isBranch',
+        'branchNumber',
+        'mainPropertyId',
         'createdAt',
         'updatedAt'
       ])

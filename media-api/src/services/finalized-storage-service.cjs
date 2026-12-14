@@ -1,17 +1,16 @@
 const {
-  GetObjectCommand,
-  PutObjectCommand,
-  DeleteObjectCommand,
-} = require('@aws-sdk/client-s3');
+  randomUUID,
+} = require('node:crypto');
 
 const {
-  storage,
-  bucket,
+  getStorageConfig,
+  toPublicId,
 } = require('../config/storage.cjs');
 
 const {
-  randomUUID,
-} = require('node:crypto');
+  createReadUrl,
+  deleteObject,
+} = require('./storage-service.cjs');
 
 const {
   FileVerificationError,
@@ -25,57 +24,72 @@ async function downloadUploadedFile({
   objectKey,
   maximumBytes,
 }) {
-  const response = await storage.send(
-    new GetObjectCommand({
-      Bucket: bucket,
-      Key: objectKey,
-    })
-  );
+  const url = await createReadUrl(objectKey);
 
-  if (!response.Body) {
+  let response;
+
+  try {
+    response = await fetch(url, {
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch (_) {
     throw new FileVerificationError(
       'Uploaded file is unavailable.',
       'FILE_NOT_FOUND'
     );
   }
 
-  const chunks = [];
+  if (!response.ok || !response.body) {
+    throw new FileVerificationError(
+      'Uploaded file is unavailable.',
+      'FILE_NOT_FOUND'
+    );
+  }
 
-  let totalBytes = 0;
+  const declaredLength = Number(
+    response.headers.get('content-length') || 0
+  );
+
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > maximumBytes
+  ) {
+    throw new FileVerificationError(
+      'Downloaded file exceeds the size limit.',
+      'FILE_TOO_LARGE'
+    );
+  }
+
+  let buffer;
 
   try {
-    for await (const chunk of response.Body) {
-      const bytes = Buffer.from(chunk);
+    buffer = Buffer.from(
+      await response.arrayBuffer()
+    );
+  } catch (_) {
+    throw new FileVerificationError(
+      'Uploaded file is unavailable.',
+      'FILE_NOT_FOUND'
+    );
+  }
 
-      totalBytes += bytes.length;
-
-      if (totalBytes > maximumBytes) {
-        throw new FileVerificationError(
-          'Downloaded file exceeds the size limit.',
-          'FILE_TOO_LARGE'
-        );
-      }
-
-      chunks.push(bytes);
-    }
-  } finally {
-    response.Body.destroy?.();
+  if (buffer.length > maximumBytes) {
+    throw new FileVerificationError(
+      'Downloaded file exceeds the size limit.',
+      'FILE_TOO_LARGE'
+    );
   }
 
   return {
-    buffer: Buffer.concat(
-      chunks,
-      totalBytes
-    ),
+    buffer,
 
     contentType:
-      response.ContentType || '',
+      response.headers.get('content-type') || '',
 
     versionId:
-      response.VersionId || null,
+      response.headers.get('etag') || null,
 
-    eTag:
-      response.ETag || '',
+    eTag: response.headers.get('etag') || '',
   };
 }
 
@@ -102,43 +116,86 @@ function createFinalizedObjectKey({
 // STORE VERIFIED MEDIA
 // ==========================================
 
+function uploadBuffer({
+  publicId,
+  buffer,
+  assetType,
+}) {
+  const { cloudinary } = getStorageConfig();
+
+  return new Promise((resolve, reject) => {
+    const stream =
+      cloudinary.uploader.upload_stream(
+        {
+          public_id: publicId,
+
+          resource_type: 'auto',
+
+          type: assetType,
+
+          overwrite: false,
+
+          invalidate: true,
+        },
+        (error, result) => {
+          if (error || !result) {
+            reject(
+              error ||
+                new Error(
+                  'Cloudinary upload failed.'
+                )
+            );
+
+            return;
+          }
+
+          resolve(result);
+        }
+      );
+
+    stream.on('error', reject);
+
+    stream.end(buffer);
+  });
+}
+
 async function storeFinalizedFile({
   objectKey,
   buffer,
   contentType,
 }) {
-  const result = await storage.send(
-    new PutObjectCommand({
-      Bucket: bucket,
+  const { assetType } = getStorageConfig();
 
-      Key: objectKey,
+  const publicId = toPublicId(objectKey);
 
-      Body: buffer,
+  const result = await uploadBuffer({
+    publicId,
+    buffer,
+    assetType,
+  });
 
-      ContentType: contentType,
-
-      ContentLength: buffer.length,
-
-      CacheControl:
-        'private, max-age=300',
-    })
+  const versionId = String(
+    result.version ??
+      result.version_id ??
+      result.etag ??
+      ''
   );
 
   return {
     objectKey,
 
-    fileSize: buffer.length,
+    fileSize: result.bytes ?? buffer.length,
 
-    versionId:
-      result.VersionId || null,
+    versionId: versionId || 'cloudinary',
 
-    eTag:
-      result.ETag || '',
+    eTag: result.etag || '',
+
+    contentType,
   };
 }
 
 // ==========================================
-// DELETE EXACT FINALIZED VERSION
+// DELETE EXACT FINALIZED OBJECT
 // ==========================================
 
 async function deleteFinalizedFile({
@@ -151,15 +208,7 @@ async function deleteFinalizedFile({
     );
   }
 
-  return storage.send(
-    new DeleteObjectCommand({
-      Bucket: bucket,
-
-      Key: objectKey,
-
-      VersionId: versionId,
-    })
-  );
+  return deleteObject(objectKey);
 }
 
 module.exports = {

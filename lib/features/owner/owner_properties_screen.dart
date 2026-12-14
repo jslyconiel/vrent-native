@@ -115,9 +115,30 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
       return;
     }
 
+    int? branchNumber;
+    String? mainPropertyId;
+
+    if (room == null) {
+      final existing =
+          await _repository.watchProperties().first.timeout(
+        const Duration(seconds: 15),
+      );
+      branchNumber = existing.isEmpty ? 1 : existing.length + 1;
+      final mainMatches =
+          existing.where((item) => !item.isBranch).toList();
+      final mainProperty =
+          mainMatches.isEmpty ? null : mainMatches.first;
+      mainPropertyId = mainProperty?.id;
+    }
+
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => PropertyFormScreen(user: widget.user, room: room),
+        builder: (_) => PropertyFormScreen(
+          user: widget.user,
+          room: room,
+          branchNumber: branchNumber,
+          mainPropertyId: mainPropertyId,
+        ),
       ),
     );
 
@@ -390,7 +411,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _header(wide),
+                      _header(wide, rooms.length),
 
                       const SizedBox(height: 24),
 
@@ -457,7 +478,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
     );
   }
 
-  Widget _header(bool wide) {
+  Widget _header(bool wide, int propertyCount) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -482,7 +503,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
         const SizedBox(height: 22),
 
         PremiumButton(
-          label: 'Add new property',
+          label: propertyCount == 0
+              ? 'Add new property'
+              : 'Add branch property',
           icon: Icons.add_rounded,
           onPressed: () => _openForm(),
         ),
@@ -805,7 +828,59 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(room.type.toUpperCase(), style: AppTheme.eyebrow()),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        room.type.toUpperCase(),
+                        style: AppTheme.eyebrow(),
+                      ),
+                    ),
+                    if (room.isBranch)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.elevated,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppColors.gold.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Text(
+                          'BRANCH #${room.branchNumber}',
+                          style: const TextStyle(
+                            color: AppColors.gold,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.elevated,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          'MAIN PROPERTY',
+                          style: TextStyle(
+                            color: AppColors.sage,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
 
                 const SizedBox(height: 10),
 

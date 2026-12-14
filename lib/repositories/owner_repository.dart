@@ -259,6 +259,16 @@ class OwnerRepository {
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+
+    if (!room.isBranch) {
+      await reference.update({
+        'mainPropertyId': reference.id,
+        'isBranch': false,
+        'branchNumber': 1,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+
     return reference.id;
   }
 

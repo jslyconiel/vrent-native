@@ -8,17 +8,12 @@ const {
 } = require('firebase-admin/firestore');
 
 const {
-  DeleteObjectCommand,
-} = require('@aws-sdk/client-s3');
-
-const {
   db,
 } = require('../config/firebase.cjs');
 
 const {
-  storage,
-  bucket,
-} = require('../config/storage.cjs');
+  deleteObject,
+} = require('./storage-service.cjs');
 
 const {
   normalizeQuota,
@@ -191,7 +186,7 @@ async function claimDeletionTask(taskId) {
 }
 
 // ========================================
-// DELETE EXACT STORAGE VERSION
+// DELETE EXACT STORAGE ASSET
 // ========================================
 
 async function removeStorageVersion(task) {
@@ -204,35 +199,13 @@ async function removeStorageVersion(task) {
     );
   }
 
-  try {
-    await storage.send(
-      new DeleteObjectCommand({
-        Bucket: bucket,
-
-        Key: task.objectKey,
-
-        VersionId: task.versionId,
-      }),
-      {
-        abortSignal:
-          AbortSignal.timeout(60_000),
-      },
-    );
-  } catch (error) {
-    // A previously removed exact version
-    // is treated as an idempotent success.
-
-    if (
-      error.name === 'NoSuchVersion' ||
-      error.name === 'NoSuchKey' ||
-      error.Code === 'NoSuchVersion' ||
-      error.Code === 'NoSuchKey'
-    ) {
-      return;
-    }
-
-    throw error;
-  }
+  // Cloudinary destroys by public ID.
+  // A missing asset is an idempotent success,
+  // which deleteObject already handles.
+  await deleteObject(
+    task.objectKey,
+    task.versionId,
+  );
 }
 
 // ========================================

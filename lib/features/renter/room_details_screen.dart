@@ -81,6 +81,14 @@ class RoomDetailsScreen extends StatelessWidget {
 
   bool get _available => room.slotsAvailable > 0;
 
+  String _formatAvailableFrom(String value) {
+    final date = DateTime.tryParse(value);
+
+    return date == null
+        ? (value.trim().isEmpty ? 'Not specified' : value)
+        : DateFormat('MMM d, yyyy').format(date);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1173,12 +1181,48 @@ class RoomDetailsScreen extends StatelessWidget {
             'Booking information',
             style: AppTheme.editorial(fontSize: 28),
           ),
-          content: const Text(
-            'The booking and applicant management system '
-            'is currently under development.\n\n'
-            'No booking request or payment has been created.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.sage, height: 1.7),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _dialogInformationRow(
+                  Icons.payments_outlined,
+                  'Monthly rent',
+                  _price,
+                ),
+                const SizedBox(height: 12),
+                _dialogInformationRow(
+                  Icons.meeting_room_outlined,
+                  'Available spaces',
+                  '${room.slotsAvailable} of ${room.totalSlots}',
+                ),
+                const SizedBox(height: 12),
+                _dialogInformationRow(
+                  Icons.calendar_month_outlined,
+                  'Minimum stay',
+                  '${room.minimumStayMonths} month(s)',
+                ),
+                const SizedBox(height: 12),
+                _dialogInformationRow(
+                  Icons.event_available_outlined,
+                  'Available from',
+                  _formatAvailableFrom(room.availableFrom),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Submitting an application creates a booking request. '
+                  'Payment is not required or created at this stage.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.sage,
+                    fontSize: 12,
+                    height: 1.6,
+                  ),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -1187,9 +1231,52 @@ class RoomDetailsScreen extends StatelessWidget {
               },
               child: const Text('Close'),
             ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _openBookingApplication(context, room);
+              },
+              child: const Text('Apply'),
+            ),
           ],
         );
       },
+    );
+  }
+
+  Widget _dialogInformationRow(IconData icon, String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.gold, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(color: AppColors.sage, fontSize: 11),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: AppColors.ivory,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

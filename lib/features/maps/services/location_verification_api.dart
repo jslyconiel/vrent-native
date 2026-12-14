@@ -27,6 +27,22 @@ class LocationVerificationException implements Exception {
 class LocationVerificationApi {
   static const String _configuredUrl = String.fromEnvironment('MEDIA_API_URL');
 
+  static String get _resolvedBaseUrl {
+    if (_configuredUrl.trim().isNotEmpty) {
+      return _configuredUrl;
+    }
+
+    if (!kDebugMode) {
+      return '';
+    }
+
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return 'http://127.0.0.1:8787';
+    }
+
+    return 'http://10.0.2.2:8787';
+  }
+
   final FirebaseAuth _auth;
 
   final http.Client _client;
@@ -44,7 +60,7 @@ class LocationVerificationApi {
   }) : _auth = auth ?? FirebaseAuth.instance,
        _client = client ?? http.Client(),
        _ownsClient = client == null,
-       _baseUrl = baseUrl ?? _configuredUrl;
+       _baseUrl = baseUrl ?? _resolvedBaseUrl;
 
   Uri _endpoint(String path) {
     final base = Uri.tryParse(_baseUrl);

@@ -36,8 +36,16 @@ import '../../shared/widgets/premium_loading.dart';
 class PropertyFormScreen extends StatefulWidget {
   final AppUser user;
   final Room? room;
+  final int? branchNumber;
+  final String? mainPropertyId;
 
-  const PropertyFormScreen({super.key, required this.user, this.room});
+  const PropertyFormScreen({
+    super.key,
+    required this.user,
+    this.room,
+    this.branchNumber,
+    this.mainPropertyId,
+  });
 
   @override
   State<PropertyFormScreen> createState() => _PropertyFormScreenState();
@@ -702,6 +710,11 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         latitude: _propertyLocation?.latitude ?? 0,
         longitude: _propertyLocation?.longitude ?? 0,
         isPublished: previous?.isPublished ?? false,
+        isBranch: previous?.isBranch ??
+            (widget.branchNumber != null && widget.branchNumber! > 1),
+        branchNumber: previous?.branchNumber ?? widget.branchNumber ?? 1,
+        mainPropertyId:
+            previous?.mainPropertyId ?? widget.mainPropertyId ?? '',
       );
 
       final propertyId = await _repository.saveProperty(
@@ -791,7 +804,13 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: !_saving,
-          title: Text(_editing ? 'Edit property' : 'Create listing'),
+          title: Text(
+            _editing
+                ? 'Edit property'
+                : widget.branchNumber != null && widget.branchNumber! > 1
+                ? 'Create branch property #${widget.branchNumber}'
+                : 'Create listing',
+          ),
         ),
 
         body: PremiumBackground(

@@ -233,6 +233,20 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       ),
       child: Row(
         children: [
+          IconButton(
+            tooltip: _selectedIndex == 0 ? 'Back' : 'Back to Dashboard',
+            onPressed: _selectedIndex == 0
+                ? () => Navigator.maybePop(context)
+                : () => _navigate(0),
+            icon: const Icon(
+              Icons.arrow_back_rounded,
+              color: AppColors.gold,
+              size: 24,
+            ),
+          ),
+
+          const SizedBox(width: 8),
+
           if (!desktop) ...[
             Container(
               width: 44,
@@ -274,30 +288,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             currentUserId: widget.user.uid,
             isSuspended: widget.user.isSuspended,
             size: 44,
-          ),
-
-          const SizedBox(width: 10),
-
-          Material(
-            color: AppColors.elevated,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => _navigate(4),
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Center(
-                  child: Text(
-                    _initials,
-                    style: const TextStyle(
-                      color: AppColors.champagne,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ),
         ],
       ),

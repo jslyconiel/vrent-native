@@ -219,6 +219,8 @@ class MediaUploadAuthorization {
 
   final Map<String, String> headers;
 
+  final Map<String, String> fields;
+
   final int contentLength;
 
   final int expiresIn;
@@ -230,6 +232,7 @@ class MediaUploadAuthorization {
     required this.url,
     required this.method,
     required this.headers,
+    required this.fields,
     required this.contentLength,
     required this.expiresIn,
   });
@@ -248,7 +251,7 @@ class MediaUploadAuthorization {
 
     final method = upload['method'] as String;
 
-    if (method != 'PUT') {
+    if (method != 'POST') {
       throw const FormatException('Invalid upload method.');
     }
 
@@ -258,6 +261,12 @@ class MediaUploadAuthorization {
 
     if (contentLength <= 0 || expiresIn <= 0) {
       throw const FormatException('Invalid upload authorization.');
+    }
+
+    final rawFields = upload['fields'] as Map?;
+
+    if (rawFields == null || rawFields.isEmpty) {
+      throw const FormatException('Missing upload authorization fields.');
     }
 
     return MediaUploadAuthorization(
@@ -272,8 +281,10 @@ class MediaUploadAuthorization {
       method: method,
 
       headers: Map.unmodifiable(
-        Map<String, String>.from(upload['headers'] as Map),
+        Map<String, String>.from(upload['headers'] as Map? ?? const {}),
       ),
+
+      fields: Map.unmodifiable(Map<String, String>.from(rawFields)),
 
       contentLength: contentLength,
 

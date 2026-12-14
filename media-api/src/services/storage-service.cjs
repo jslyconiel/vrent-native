@@ -1,27 +1,33 @@
 const {
-  PutObjectCommand,
-  GetObjectCommand,
-  HeadObjectCommand,
-  DeleteObjectCommand,
-  ListObjectsV2Command,
-} = require('@aws-sdk/client-s3');
-
-const {
-  getSignedUrl,
-} = require('@aws-sdk/s3-request-presigner');
-
-const {
   randomUUID,
 } = require('node:crypto');
 
 const {
-  storage,
-  bucket,
+  getStorageConfig,
+  extensionOf,
+  toPublicId,
+  resourceTypeOf,
 } = require('../config/storage.cjs');
 
 const {
   UPLOAD_POLICY,
 } = require('../config/upload-policy.cjs');
+
+// ==========================================
+// OBJECT KEY VALIDATION
+// ==========================================
+
+function assertObjectKey(objectKey) {
+  if (
+    typeof objectKey !== 'string' ||
+    !objectKey.startsWith('properties/') ||
+    objectKey.endsWith('/')
+  ) {
+    throw new Error(
+      'Invalid storage object key.'
+    );
+  }
+}
 
 // ==========================================
 // CREATE STORAGE OBJECT KEY
@@ -50,7 +56,7 @@ function createObjectKey({
 }
 
 // ==========================================
-// CREATE SIGNED UPLOAD URL
+// CREATE SIGNED UPLOAD AUTHORIZATION
 // ==========================================
 
 async function createUploadUrl({
@@ -65,14 +71,7 @@ async function createUploadUrl({
     );
   }
 
-  if (
-    typeof objectKey !== 'string' ||
-    !objectKey.startsWith('properties/')
-  ) {
-    throw new Error(
-      'Invalid storage object key.'
-    );
-  }
+  assertObjectKey(objectKey);
 
   if (
     typeof contentType !== 'string' ||
@@ -102,36 +101,47 @@ async function createUploadUrl({
     );
   }
 
-  const command = new PutObjectCommand({
-    Bucket: bucket,
+  const {
+    cloudinary,
+    cloudName,
+    apiKey,
+    apiSecret,
+    assetType,
+  } = getStorageConfig();
 
-    Key: objectKey,
-
-    ContentType: contentType,
-
-    ContentLength: fileSize,
-  });
-
-  const url = await getSignedUrl(
-    storage,
-    command,
-    {
-      expiresIn,
-
-      signableHeaders: new Set([
-        'content-type',
-        'content-length',
-      ]),
-    }
+  const timestamp = Math.floor(
+    Date.now() / 1000
   );
 
+  const publicId = toPublicId(objectKey);
+
+  // Every signed value is emitted as a string
+  // so the client can forward it unchanged.
+  const signedParameters = {
+    public_id: publicId,
+    timestamp: String(timestamp),
+    type: assetType,
+  };
+
+  const signature =
+    cloudinary.utils.api_sign_request(
+      signedParameters,
+      apiSecret
+    );
+
   return {
-    url,
+    url:
+      `https://api.cloudinary.com/v1_1/` +
+      `${cloudName}/auto/upload`,
 
-    method: 'PUT',
+    method: 'POST',
 
-    headers: {
-      'Content-Type': contentType,
+    headers: {},
+
+    fields: {
+      ...signedParameters,
+      api_key: apiKey,
+      signature,
     },
 
     contentLength: fileSize,
@@ -144,30 +154,45 @@ async function createUploadUrl({
 // CREATE SIGNED READ URL
 // ==========================================
 
-async function createReadUrl(objectKey) {
-  if (
-    typeof objectKey !== 'string' ||
-    !objectKey.startsWith('properties/')
-  ) {
-    throw new Error(
-      'Invalid storage object key.'
-    );
+async function createReadUrl(
+  objectKey,
+  versionId = null
+) {
+  assertObjectKey(objectKey);
+
+  const {
+    cloudinary,
+    assetType,
+  } = getStorageConfig();
+
+  const publicId = toPublicId(objectKey);
+
+  const extension = extensionOf(objectKey);
+
+  const version = Number(versionId);
+
+  const options = {
+    resource_type: resourceTypeOf(objectKey),
+
+    type: assetType,
+
+    sign_url: true,
+
+    secure: true,
+  };
+
+  if (extension) {
+    options.format = extension;
   }
 
-  const command = new GetObjectCommand({
-    Bucket: bucket,
+  if (
+    Number.isSafeInteger(version) &&
+    version > 0
+  ) {
+    options.version = version;
+  }
 
-    Key: objectKey,
-  });
-
-  return getSignedUrl(
-    storage,
-    command,
-    {
-      expiresIn:
-        UPLOAD_POLICY.readUrlSeconds,
-    }
-  );
+  return cloudinary.url(publicId, options);
 }
 
 // ==========================================
@@ -175,29 +200,36 @@ async function createReadUrl(objectKey) {
 // ==========================================
 
 async function inspectObject(objectKey) {
-  const command = new HeadObjectCommand({
-    Bucket: bucket,
+  assertObjectKey(objectKey);
 
-    Key: objectKey,
-  });
+  const { cloudinary, assetType } =
+    getStorageConfig();
 
-  const result = await storage.send(command);
+  const resource =
+    await cloudinary.api.resource(
+      toPublicId(objectKey),
+      {
+        resource_type:
+          resourceTypeOf(objectKey),
+
+        type: assetType,
+      }
+    );
 
   return {
-    contentType:
-      result.ContentType || '',
+    contentType: '',
 
-    fileSize:
-      result.ContentLength ?? 0,
+    fileSize: resource.bytes ?? 0,
 
-    eTag:
-      result.ETag || '',
+    eTag: resource.etag || '',
 
     versionId:
-      result.VersionId || null,
+      resource.version != null
+        ? String(resource.version)
+        : null,
 
     lastModified:
-      result.LastModified || null,
+      resource.created_at || null,
   };
 }
 
@@ -209,53 +241,68 @@ async function deleteObject(
   objectKey,
   versionId = null
 ) {
-  const command = new DeleteObjectCommand({
-    Bucket: bucket,
+  assertObjectKey(objectKey);
 
-    Key: objectKey,
+  const { cloudinary, assetType } =
+    getStorageConfig();
 
-    ...(versionId
-      ? { VersionId: versionId }
-      : {}),
-  });
+  try {
+    const result =
+      await cloudinary.uploader.destroy(
+        toPublicId(objectKey),
+        {
+          resource_type:
+            resourceTypeOf(objectKey),
 
-  return storage.send(command);
+          type: assetType,
+
+          invalidate: true,
+        }
+      );
+
+    // Cloudinary reports a missing asset
+    // instead of throwing.
+    if (result?.result === 'not found') {
+      return {
+        ...result,
+        alreadyDeleted: true,
+      };
+    }
+
+    return result;
+  } catch (error) {
+    if (
+      error?.http_code === 404 ||
+      error?.error?.http_code === 404
+    ) {
+      return {
+        result: 'not found',
+        alreadyDeleted: true,
+      };
+    }
+
+    throw error;
+  }
 }
 
 // ==========================================
-// VERIFY BACKBLAZE CONNECTION
+// VERIFY CLOUDINARY CONNECTION
 // ==========================================
 
 async function checkStorageConnection() {
+  const { cloudinary, cloudName } =
+    getStorageConfig();
+
   console.log('');
-  console.log('Checking Backblaze B2...');
+  console.log('Checking Cloudinary...');
 
-  console.log(
-    'Bucket:',
-    bucket
-  );
-
-  console.log(
-    'Endpoint:',
-    process.env.B2_ENDPOINT
-  );
-
-  console.log(
-    'Region:',
-    process.env.B2_REGION
-  );
+  console.log('Cloud name:', cloudName);
 
   try {
-    await storage.send(
-      new ListObjectsV2Command({
-        Bucket: bucket,
-
-        MaxKeys: 1,
-      })
-    );
+    await cloudinary.api.ping();
 
     console.log(
-      '[OK] Bucket access verified.'
+      '[OK] Cloudinary access verified.'
     );
 
     return true;
@@ -271,28 +318,14 @@ async function checkStorageConnection() {
     );
 
     console.error(
-      'Error code:',
-      error.Code || error.code || 'Unknown'
+      'HTTP status:',
+      error.http_code ||
+        error.error?.http_code
     );
 
     console.error(
       'Message:',
       error.message
-    );
-
-    console.error(
-      'HTTP status:',
-      error.$metadata?.httpStatusCode
-    );
-
-    console.error(
-      'Request ID:',
-      error.$metadata?.requestId
-    );
-
-    console.error(
-      'Attempts:',
-      error.$metadata?.attempts
     );
 
     console.error(

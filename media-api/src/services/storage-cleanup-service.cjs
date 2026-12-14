@@ -1,15 +1,9 @@
 const {
-  ListObjectVersionsCommand,
-  DeleteObjectCommand,
-} = require('@aws-sdk/client-s3');
-
-const {
-  storage,
-  bucket,
-} = require('../config/storage.cjs');
+  deleteObject,
+} = require('./storage-service.cjs');
 
 // ==========================================
-// DELETE ALL VERSIONS OF AN EXACT KEY
+// DELETE AN EXACT STORED ASSET
 // ==========================================
 
 async function deleteAllObjectVersions(
@@ -25,62 +19,11 @@ async function deleteAllObjectVersions(
     );
   }
 
-  let deleted = 0;
+  // Cloudinary removes the asset and its
+  // derived versions in one operation.
+  await deleteObject(objectKey);
 
-  // Bounded work per cleanup attempt.
-
-  for (let round = 0; round < 20; round++) {
-    const result = await storage.send(
-      new ListObjectVersionsCommand({
-        Bucket: bucket,
-
-        Prefix: objectKey,
-
-        MaxKeys: 100,
-      })
-    );
-
-    const versions = [
-      ...(result.Versions || []),
-      ...(result.DeleteMarkers || []),
-    ].filter(
-      item => item.Key === objectKey
-    );
-
-    if (versions.length === 0) {
-      if (result.IsTruncated) {
-        throw new Error(
-          'Incomplete object version listing.'
-        );
-      }
-
-      return deleted;
-    }
-
-    for (const version of versions) {
-      if (!version.VersionId) {
-        throw new Error(
-          'Missing storage version ID.'
-        );
-      }
-
-      await storage.send(
-        new DeleteObjectCommand({
-          Bucket: bucket,
-
-          Key: objectKey,
-
-          VersionId: version.VersionId,
-        })
-      );
-
-      deleted++;
-    }
-  }
-
-  throw new Error(
-    'Cleanup batch limit reached. Retry required.'
-  );
+  return 1;
 }
 
 module.exports = {

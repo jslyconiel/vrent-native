@@ -217,7 +217,7 @@ class MediaUploadService {
       _checkCancellation(cancellation);
 
       // ====================================
-      // UPLOAD TO BACKBLAZE
+      // UPLOAD TO CLOUDINARY
       // ====================================
 
       emit(progress.copyWith(stage: MediaUploadStage.uploading));

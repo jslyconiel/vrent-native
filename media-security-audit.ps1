@@ -140,11 +140,9 @@ $RequiredVariables = @(
     "PORT",
     "NODE_ENV",
     "FIREBASE_PROJECT_ID",
-    "B2_KEY_ID",
-    "B2_APPLICATION_KEY",
-    "B2_BUCKET_NAME",
-    "B2_ENDPOINT",
-    "B2_REGION"
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET"
 )
 
 foreach ($Variable in $RequiredVariables) {
@@ -240,14 +238,14 @@ else {
     Write-WarningResult "Check Firestore emulator endpoint"
 }
 
-$BucketName = $Environment["B2_BUCKET_NAME"]
+$CloudName = $Environment["CLOUDINARY_CLOUD_NAME"]
 
-if ($BucketName -match "dev|test|sandbox") {
-    Write-Pass "Bucket name indicates development storage"
+if ($CloudName -match "dev|test|sandbox") {
+    Write-Pass "Cloudinary cloud name indicates development storage"
 }
 else {
     Write-WarningResult `
-        "Development bucket isolation is not confirmed"
+        "Development cloud isolation is not confirmed"
 }
 
 # ========================================

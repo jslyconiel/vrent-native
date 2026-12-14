@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../models/media_api_exception.dart';
 import '../models/media_api_models.dart';
@@ -16,6 +17,22 @@ class StorageUploadService {
   final String? _allowedStorageHost;
 
   static const Duration _uploadTimeout = Duration(minutes: 2);
+
+  static const Set<String> _allowedFields = {
+    'api_key',
+    'timestamp',
+    'signature',
+    'public_id',
+    'type',
+  };
+
+  static const List<String> _requiredFields = [
+    'api_key',
+    'timestamp',
+    'signature',
+    'public_id',
+    'type',
+  ];
 
   StorageUploadService({http.Client? client, this._allowedStorageHost})
     : _client = client ?? http.Client(),
@@ -37,7 +54,7 @@ class StorageUploadService {
 
     final validHost = allowedHost != null
         ? host == allowedHost
-        : host.endsWith('.backblazeb2.com');
+        : host == 'api.cloudinary.com' || host.endsWith('.cloudinary.com');
 
     if (url.scheme != 'https' ||
         !validHost ||
@@ -50,11 +67,43 @@ class StorageUploadService {
       );
     }
 
-    if (authorization.method != 'PUT') {
+    if (authorization.method != 'POST') {
       throw const MediaApiException(
         message: 'Invalid storage upload method.',
         code: 'INVALID_UPLOAD_METHOD',
       );
+    }
+
+    if (authorization.headers.isNotEmpty) {
+      throw const MediaApiException(
+        message: 'Unsupported storage authorization header.',
+        code: 'INVALID_UPLOAD_HEADERS',
+      );
+    }
+
+    if (authorization.fields.isEmpty) {
+      throw const MediaApiException(
+        message: 'Missing storage upload authorization.',
+        code: 'INVALID_UPLOAD_FIELDS',
+      );
+    }
+
+    for (final entry in authorization.fields.entries) {
+      if (!_allowedFields.contains(entry.key) || entry.value.isEmpty) {
+        throw const MediaApiException(
+          message: 'Unsupported storage authorization field.',
+          code: 'INVALID_UPLOAD_FIELDS',
+        );
+      }
+    }
+
+    for (final field in _requiredFields) {
+      if (!authorization.fields.containsKey(field)) {
+        throw const MediaApiException(
+          message: 'Missing storage upload authorization field.',
+          code: 'INVALID_UPLOAD_FIELDS',
+        );
+      }
     }
 
     if (bytes.isEmpty || bytes.lengthInBytes != authorization.contentLength) {
@@ -64,34 +113,34 @@ class StorageUploadService {
       );
     }
 
-    String? authorizedContentType;
-
-    for (final entry in authorization.headers.entries) {
-      final key = entry.key.toLowerCase();
-
-      if (key == 'content-type') {
-        authorizedContentType = entry.value;
-      } else if (key == 'content-length') {
-        if (entry.value != bytes.lengthInBytes.toString()) {
-          throw const MediaApiException(
-            message: 'Invalid authorized content length.',
-            code: 'INVALID_UPLOAD_HEADERS',
-          );
-        }
-      } else {
-        throw const MediaApiException(
-          message: 'Unsupported storage authorization header.',
-          code: 'INVALID_UPLOAD_HEADERS',
-        );
-      }
-    }
-
-    if (authorizedContentType != contentType) {
+    if (contentType.trim().isEmpty) {
       throw const MediaApiException(
         message: 'File content type does not match authorization.',
         code: 'CONTENT_TYPE_MISMATCH',
       );
     }
+  }
+
+  String _fileName({
+    required String publicId,
+    required String contentType,
+  }) {
+    final lastSegment = publicId.split('/').last;
+
+    if (lastSegment.contains('.')) return lastSegment;
+
+    final extension = switch (contentType.toLowerCase()) {
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+      'image/webp' => 'webp',
+      'image/gif' => 'gif',
+      'video/mp4' => 'mp4',
+      'video/quicktime' => 'mov',
+      'video/webm' => 'webm',
+      _ => 'bin',
+    };
+
+    return '$lastSegment.$extension';
   }
 
   // ========================================
@@ -113,13 +162,36 @@ class StorageUploadService {
       contentType: contentType,
     );
 
-    final request = http.Request('PUT', authorization.url);
+    final MediaType mediaType;
+
+    try {
+      mediaType = MediaType.parse(contentType);
+    } on FormatException {
+      throw const MediaApiException(
+        message: 'File content type does not match authorization.',
+        code: 'CONTENT_TYPE_MISMATCH',
+      );
+    }
+
+    final request = http.MultipartRequest('POST', authorization.url);
 
     request.followRedirects = false;
 
-    request.headers['Content-Type'] = contentType;
+    request.headers['Accept'] = 'application/json';
 
-    request.bodyBytes = bytes;
+    request.fields.addAll(authorization.fields);
+
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: _fileName(
+          publicId: authorization.fields['public_id']!,
+          contentType: contentType,
+        ),
+        contentType: mediaType,
+      ),
+    );
 
     onProgress?.call(0, bytes.lengthInBytes);
 
@@ -170,6 +242,7 @@ class StorageUploadService {
       case 413:
         return 'The file exceeds the storage limit.';
 
+      case 420:
       case 429:
         return 'Cloud storage is temporarily busy.';
 

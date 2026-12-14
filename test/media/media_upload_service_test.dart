@@ -23,7 +23,7 @@ void main() {
 
   const mediaId = 'media-001';
 
-  const storageHost = 's3.us-east-005.backblazeb2.com';
+  const storageHost = 'api.cloudinary.com';
 
   PreparedMedia createMedia({
     String id = 'local-001',
@@ -62,10 +62,32 @@ void main() {
     );
   }
 
+  bool containsBytes(List<int> source, List<int> target) {
+    if (target.isEmpty) return true;
+
+    for (var index = 0; index <= source.length - target.length; index++) {
+      var matches = true;
+
+      for (var offset = 0; offset < target.length; offset++) {
+        if (source[index + offset] != target[offset]) {
+          matches = false;
+
+          break;
+        }
+      }
+
+      if (matches) return true;
+    }
+
+    return false;
+  }
+
   MediaUploadAuthorization authorization({
     String host = storageHost,
     int contentLength = 5,
-    Map<String, String> headers = const {'Content-Type': 'image/jpeg'},
+    String method = 'POST',
+    Map<String, String> headers = const {},
+    Map<String, String>? fields,
   }) {
     return MediaUploadAuthorization(
       sessionId: sessionId,
@@ -74,11 +96,25 @@ void main() {
 
       propertyId: propertyId,
 
-      url: Uri.parse('https://$host/upload?signature=test'),
+      url: Uri.parse('https://$host/v1_1/demo/auto/upload'),
 
-      method: 'PUT',
+      method: method,
 
       headers: headers,
+
+      fields:
+          fields ??
+          const {
+            'api_key': '123456789012345',
+
+            'timestamp': '173719931',
+
+            'signature': 'test-signature',
+
+            'public_id': 'properties/test/upload',
+
+            'type': 'authenticated',
+          },
 
       contentLength: contentLength,
 
@@ -155,11 +191,23 @@ void main() {
           'propertyId': propertyId,
 
           'upload': {
-            'url': 'https://$storageHost/upload',
+            'url': 'https://$storageHost/v1_1/demo/auto/upload',
 
-            'method': 'PUT',
+            'method': 'POST',
 
-            'headers': {'Content-Type': 'image/jpeg'},
+            'headers': {},
+
+            'fields': {
+              'api_key': '123456789012345',
+
+              'timestamp': '173719931',
+
+              'signature': 'test-signature',
+
+              'public_id': 'properties/test/upload',
+
+              'type': 'authenticated',
+            },
 
             'contentLength': 5,
 
@@ -282,16 +330,23 @@ void main() {
     );
   });
 
-  test('Uploads correct binary content', () async {
+  test('Uploads correct multipart content', () async {
     final media = createMedia();
 
     final service = createService(
       onStorageRequest: (request) {
-        expect(request.method, 'PUT');
+        expect(request.method, 'POST');
 
-        expect(request.bodyBytes, media.bytes);
+        expect(
+          request.headers['content-type'],
+          startsWith('multipart/form-data'),
+        );
 
-        expect(request.headers['Content-Type'], 'image/jpeg');
+        expect(request.body, contains('name="public_id"'));
+
+        expect(request.body, contains('name="signature"'));
+
+        expect(containsBytes(request.bodyBytes, media.bytes), isTrue);
       },
     );
 
@@ -495,7 +550,7 @@ void main() {
     );
   });
 
-  test('Rejects unexpected signed headers', () async {
+  test('Rejects unexpected upload fields', () async {
     final client = MockClient((_) async {
       fail('Unexpected storage request.');
     });
@@ -507,10 +562,18 @@ void main() {
     await expectLater(
       storage.upload(
         authorization: authorization(
-          headers: {
-            'Content-Type': 'image/jpeg',
+          fields: const {
+            'api_key': '123456789012345',
 
-            'Authorization': 'unexpected',
+            'timestamp': '173719931',
+
+            'signature': 'test-signature',
+
+            'public_id': 'properties/test/upload',
+
+            'type': 'authenticated',
+
+            'authorization': 'unexpected',
           },
         ),
 
@@ -523,7 +586,35 @@ void main() {
         isA<MediaApiException>().having(
           (error) => error.code,
           'code',
-          'INVALID_UPLOAD_HEADERS',
+          'INVALID_UPLOAD_FIELDS',
+        ),
+      ),
+    );
+  });
+
+  test('Rejects non-POST upload method', () async {
+    final client = MockClient((_) async {
+      fail('Unexpected storage request.');
+    });
+
+    addTearDown(client.close);
+
+    final storage = StorageUploadService(client: client);
+
+    await expectLater(
+      storage.upload(
+        authorization: authorization(method: 'PUT'),
+
+        bytes: createMedia().bytes,
+
+        contentType: 'image/jpeg',
+      ),
+
+      throwsA(
+        isA<MediaApiException>().having(
+          (error) => error.code,
+          'code',
+          'INVALID_UPLOAD_METHOD',
         ),
       ),
     );

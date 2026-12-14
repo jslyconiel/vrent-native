@@ -39,6 +39,9 @@ class Room {
   final double longitude;
 
   final bool isPublished;
+  final bool isBranch;
+  final int branchNumber;
+  final String mainPropertyId;
 
   // Administrative moderation fields.
   final bool isRestricted;
@@ -75,6 +78,9 @@ class Room {
     this.latitude = 0,
     this.longitude = 0,
     this.isPublished = false,
+    this.isBranch = false,
+    this.branchNumber = 1,
+    this.mainPropertyId = '',
 
     // Default values for existing properties.
     this.isRestricted = false,
@@ -164,6 +170,9 @@ class Room {
       longitude: (map['longitude'] as num?)?.toDouble() ?? 0,
 
       isPublished: map['isPublished'] == true,
+      isBranch: map['isBranch'] == true,
+      branchNumber: (map['branchNumber'] as num?)?.toInt() ?? 1,
+      mainPropertyId: map['mainPropertyId']?.toString() ?? '',
 
       // Read administrative moderation information.
       isRestricted: map['isRestricted'] == true,
@@ -211,6 +220,9 @@ class Room {
       'latitude': latitude,
       'longitude': longitude,
       'isPublished': isPublished,
+      'isBranch': isBranch,
+      'branchNumber': branchNumber,
+      'mainPropertyId': mainPropertyId,
 
       // Moderation fields are intentionally excluded.
       // Only authorized administrative transactions

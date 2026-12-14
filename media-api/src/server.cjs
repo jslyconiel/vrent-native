@@ -342,7 +342,7 @@ async function start() {
       .startCleanupWorker();
 
     console.log(
-      '[OK] Backblaze B2 connected.'
+      '[OK] Cloudinary storage connected.'
     );
 
     // ======================================
