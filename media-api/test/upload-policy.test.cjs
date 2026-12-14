@@ -63,7 +63,7 @@ test('Uploads disabled by configuration', () => {
   assert.equal(policy.enabled, false);
 });
 
-test('Incomplete pipeline blocks uploads', () => {
+test('Complete pipeline enables uploads', () => {
   const result =
     runPolicy('true', '300');
 
@@ -79,12 +79,12 @@ test('Incomplete pipeline blocks uploads', () => {
 
   assert.equal(
     policy.pipelineReady,
-    false
+    true
   );
 
   assert.equal(
     policy.enabled,
-    false
+    true
   );
 });
 

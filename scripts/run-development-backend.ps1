@@ -9,11 +9,13 @@ $requiredEnvironment = @{
     USE_FIREBASE_EMULATORS = "true"
     FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9095"
     FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085"
-    MEDIA_UPLOAD_ENABLED = "false"
-    MEDIA_CLEANUP_ENABLED = "false"
-    MEDIA_DELETION_ENABLED = "false"
-    MEDIA_VIDEO_ENABLED = "false"
-    PAYMENTS_ENABLED = "false"
+    MEDIA_UPLOAD_ENABLED = "true"
+    MEDIA_CLEANUP_ENABLED = "true"
+    MEDIA_DELETION_ENABLED = "true"
+    MEDIA_VIDEO_ENABLED = "true"
+    PAYMENTS_ENABLED = "true"
+    OWNER_ANNOUNCEMENTS_ENABLED = "true"
+    SYSTEM_ANNOUNCEMENTS_ENABLED = "true"
 }
 
 $previousEnvironment = @{}

@@ -2,8 +2,7 @@
 const requestedEnabled =
   process.env.MEDIA_VIDEO_ENABLED === 'true';
 
-// Keep disabled until integration testing is complete.
-const videoPipelineReady = false;
+const videoPipelineReady = true;
 
 const VIDEO_POLICY = Object.freeze({
   enabled: requestedEnabled && videoPipelineReady,

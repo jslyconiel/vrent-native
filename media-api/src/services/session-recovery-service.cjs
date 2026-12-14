@@ -289,7 +289,129 @@ async function recoverExpiredSessions() {
   return recovered;
 }
 
+async function cancelUploadSession({
+  ownerId,
+  sessionId,
+}) {
+  if (
+    typeof ownerId !== 'string' ||
+    typeof sessionId !== 'string'
+  ) {
+    throw new Error('Invalid upload cancellation.');
+  }
+
+  const sessionRef = db
+    .collection(MEDIA_CONFIG.sessionsCollection)
+    .doc(sessionId);
+
+  return db.runTransaction(async transaction => {
+    const sessionSnapshot =
+      await transaction.get(sessionRef);
+
+    if (!sessionSnapshot.exists) {
+      return false;
+    }
+
+    const session = sessionSnapshot.data();
+
+    if (
+      session.ownerId !== ownerId ||
+      !['pending', 'processing'].includes(session.status) ||
+      session.quotaReserved !== true
+    ) {
+      return false;
+    }
+
+    const propertyRef = db
+      .collection(MEDIA_CONFIG.propertiesCollection)
+      .doc(session.propertyId);
+    const mediaRef = propertyRef
+      .collection(MEDIA_CONFIG.mediaCollection)
+      .doc(session.mediaId);
+    const quotaRef = db
+      .collection(MEDIA_CONFIG.quotasCollection)
+      .doc(session.propertyId);
+
+    const [
+      propertySnapshot,
+      mediaSnapshot,
+      quotaSnapshot,
+    ] = await Promise.all([
+      transaction.get(propertyRef),
+      transaction.get(mediaRef),
+      transaction.get(quotaRef),
+    ]);
+
+    if (
+      !propertySnapshot.exists ||
+      propertySnapshot.data().ownerId !== ownerId ||
+      !mediaSnapshot.exists ||
+      !quotaSnapshot.exists
+    ) {
+      throw new Error('Upload cancellation state is invalid.');
+    }
+
+    const media = mediaSnapshot.data();
+
+    if (
+      media.ownerId !== ownerId ||
+      media.propertyId !== session.propertyId ||
+      media.objectKey !== session.objectKey ||
+      !['pending', 'processing'].includes(media.status)
+    ) {
+      throw new Error('Upload reservation mismatch.');
+    }
+
+    const nextQuota = releaseQuota(
+      normalizeQuota(
+        quotaSnapshot.data(),
+        session.propertyId,
+        ownerId
+      ),
+      session.mediaType,
+      session.fileSize,
+      true
+    );
+
+    transaction.update(quotaRef, {
+      ...nextQuota,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    transaction.update(mediaRef, {
+      status: 'failed',
+      errorMessage: 'Upload cancelled by owner.',
+      expiresAt: null,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    transaction.update(sessionRef, {
+      status: 'cancelled',
+      quotaReserved: false,
+      releasedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    transaction.set(
+      db.collection(MEDIA_CONFIG.cleanupCollection)
+        .doc(`upload-${sessionId}`),
+      {
+        sessionId,
+        ownerId,
+        propertyId: session.propertyId,
+        objectKey: session.objectKey,
+        type: 'temporary_upload',
+        status: 'pending',
+        attempts: 0,
+        notBefore: Timestamp.fromMillis(Date.now()),
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      }
+    );
+
+    return true;
+  });
+}
+
 module.exports = {
   recoverExpiredSession,
   recoverExpiredSessions,
+  cancelUploadSession,
 };

@@ -68,14 +68,11 @@ class MediaUploadService {
       );
     }
 
-    if (media.isVideo) {
-      throw const MediaApiException(
-        message: 'Video uploads are not available yet.',
-        code: 'VIDEO_UPLOAD_DISABLED',
-      );
-    }
-
-    final maximumBytes = media.isPanorama ? 20 * 1024 * 1024 : 10 * 1024 * 1024;
+    final maximumBytes = media.isVideo
+        ? 100 * 1024 * 1024
+        : media.isPanorama
+        ? 20 * 1024 * 1024
+        : 10 * 1024 * 1024;
 
     if (media.fileSize > maximumBytes) {
       throw const MediaApiException(
@@ -290,6 +287,14 @@ class MediaUploadService {
               : 'Upload cancelled.',
         ),
       );
+
+      if (progress.sessionId != null) {
+        try {
+          await _api.cancelUpload(progress.sessionId!);
+        } catch (_) {
+          // Expired-session recovery remains the fallback.
+        }
+      }
 
       return progress;
     } on MediaApiException catch (error) {

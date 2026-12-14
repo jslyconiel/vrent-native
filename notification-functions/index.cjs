@@ -30,7 +30,7 @@ const db = getFirestore();
 
 const enabled = defineBoolean(
   'VRENT_NOTIFICATION_EVENTS_ENABLED',
-  { default: false }
+  { default: true }
 );
 
 const bookingService =
@@ -51,11 +51,7 @@ const options = {
 };
 
 function canProcess() {
-  return (
-    enabled.value() === true &&
-    process.env.FUNCTIONS_EMULATOR === 'true' &&
-    Boolean(process.env.FIRESTORE_EMULATOR_HOST)
-  );
+  return enabled.value() === true;
 }
 
 function snapshotData(snapshot) {

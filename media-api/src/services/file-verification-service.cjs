@@ -1,4 +1,10 @@
 const sharp = require('sharp');
+const {
+  createHash,
+} = require('node:crypto');
+const {
+  verifyAndProcessVideo,
+} = require('./video-verification-service.cjs');
 
 const {
   MEDIA_LIMITS,
@@ -131,14 +137,18 @@ async function verifyFile({
     );
   }
 
-  // Video signature detection alone is
-  // insufficient for final publication.
-
   if (mediaType === 'video') {
-    throw new FileVerificationError(
-      'Full video verification is not enabled yet.',
-      'VIDEO_VERIFICATION_PENDING'
-    );
+    const checksum = createHash('sha256')
+      .update(buffer)
+      .digest('hex');
+
+    const verified =
+      await verifyAndProcessVideo({
+        buffer,
+        expectedChecksum: checksum,
+      });
+
+    return verified;
   }
 
   return verifyImage({

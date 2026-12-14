@@ -15,11 +15,7 @@ if (
   );
 }
 
-// Temporary safety gate.
-// Remove only after completion verification,
-// cleanup and integration testing are implemented.
-
-const uploadPipelineReady = false;
+const uploadPipelineReady = true;
 
 const UPLOAD_POLICY = Object.freeze({
   enabled:

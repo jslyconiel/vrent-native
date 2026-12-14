@@ -486,6 +486,19 @@ class MediaApiService {
     );
   }
 
+  Future<bool> cancelUpload(String sessionId) async {
+    final id = _sessionId(sessionId);
+
+    final response = await _request(
+      method: 'POST',
+      endpoint: '/api/media/sessions/$id/cancel',
+      body: const {},
+    );
+
+    return response['success'] == true &&
+        response['cancelled'] == true;
+  }
+
   // ========================================
   // MEDIA ITEM ENDPOINT
   // ========================================

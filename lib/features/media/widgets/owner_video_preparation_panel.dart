@@ -1,7 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/prepared_video.dart';
+import '../models/prepared_media.dart';
+import '../models/property_media.dart';
 import '../services/owner_video_workflow_service.dart';
+import '../services/media_upload_service.dart';
+import '../models/media_batch_result.dart';
+import '../models/media_upload_progress.dart';
 import '../services/video_validation_service.dart';
 import 'prepared_video_card.dart';
 
@@ -35,10 +40,14 @@ class _OwnerVideoPreparationPanelState
   static const Color _danger = Color(0xFFE57373);
 
   final OwnerVideoWorkflowService _workflow = OwnerVideoWorkflowService();
+  final MediaUploadService _uploader = MediaUploadService();
+  MediaUploadCancellation? _cancellation;
+  MediaBatchResult? _uploadResult;
 
   final List<PreparedVideo> _prepared = [];
 
   bool _busy = false;
+  bool _uploading = false;
   String? _error;
 
   int _requestId = 0;
@@ -314,9 +323,92 @@ class _OwnerVideoPreparationPanelState
     });
   }
 
+  Future<void> _uploadPrepared() async {
+    if (_busy || _uploading || _prepared.isEmpty) {
+      return;
+    }
+
+    final propertyId = widget.propertyId;
+    final cancellation = MediaUploadCancellation();
+
+    setState(() {
+      _uploading = true;
+      _cancellation = cancellation;
+      _error = null;
+      _uploadResult = null;
+    });
+
+    try {
+      final items = _prepared
+          .map(
+            (video) => PreparedMedia(
+              id: video.id,
+              fileName: video.fileName,
+              type: PropertyMediaType.video,
+              contentType: 'video/mp4',
+              bytes: video.bytes,
+              originalFileSize: video.fileSize,
+              width: video.width,
+              height: video.height,
+              checksum: video.checksum,
+              caption: video.caption,
+            ),
+          )
+          .toList();
+
+      final result = await _uploader.uploadBatch(
+        propertyId: propertyId,
+        items: items,
+        cancellation: cancellation,
+        onProgress: (progress) {
+          if (mounted && propertyId == widget.propertyId) {
+            setState(() => _uploadResult = progress);
+          }
+        },
+      );
+
+      if (!mounted || propertyId != widget.propertyId) {
+        return;
+      }
+
+      setState(() {
+        _uploadResult = result;
+
+        final completedIds = result.successfulUploads
+            .map((item) => item.media.id)
+            .toSet();
+
+        _prepared.removeWhere((video) => completedIds.contains(video.id));
+
+        if (result.hasFailures) {
+          _error =
+              '${result.failedItems} video upload '
+              '${result.failedItems == 1 ? 'failed' : 'failed'}.';
+        }
+      });
+    } catch (_) {
+      if (mounted && propertyId == widget.propertyId) {
+        setState(() {
+          _error =
+              'Unable to upload the prepared videos. '
+              'No new media reservations should be created.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploading = false;
+          _cancellation = null;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
     _requestId++;
+    _cancellation?.cancel();
+    _uploader.dispose();
     _prepared.clear();
 
     super.dispose();
@@ -802,41 +894,55 @@ class _OwnerVideoPreparationPanelState
       crossAxisAlignment: CrossAxisAlignment.stretch,
 
       children: [
-        _buildNotice(
-          icon: Icons.shield_outlined,
-          message:
-              'Videos are prepared locally. '
-              'Secure server verification and storage '
-              'integration must be completed before '
-              'uploads can be enabled.',
-        ),
-
-        const SizedBox(height: 16),
-
+        if (_uploading)
+          _buildNotice(
+            icon: Icons.cloud_upload_outlined,
+            message: 'Uploading and verifying prepared videos...',
+          ),
+        if (_uploadResult != null && _uploadResult!.items.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          for (final item in _uploadResult!.items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: LinearProgressIndicator(
+                value: item.stage == MediaUploadStage.completed
+                    ? 1
+                    : item.transferProgress,
+                backgroundColor: _border,
+                color: item.isFailed ? _danger : _gold,
+                minHeight: 7,
+              ),
+            ),
+        ],
+        const SizedBox(height: 12),
         FilledButton.icon(
-          onPressed: null,
-
+          onPressed: _uploading || _prepared.isEmpty ? null : _uploadPrepared,
           style: FilledButton.styleFrom(
             minimumSize: const Size(double.infinity, 52),
-
+            backgroundColor: _gold,
+            foregroundColor: _midnight,
             disabledBackgroundColor: _border,
             disabledForegroundColor: _sage,
           ),
-
           icon: const Icon(Icons.cloud_upload_outlined),
-
-          label: const Text('Upload prepared videos'),
+          label: Text(
+            _uploading
+                ? 'Uploading...'
+                : 'Upload ${_prepared.length} '
+                      '${_prepared.length == 1 ? 'video' : 'videos'}',
+          ),
         ),
-
-        const SizedBox(height: 8),
-
-        const Text(
-          'Video uploads are currently disabled.',
-
-          textAlign: TextAlign.center,
-
-          style: TextStyle(color: _sage, fontSize: 11),
-        ),
+        if (_uploading) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => _cancellation?.cancel(),
+            icon: const Icon(Icons.cancel_outlined, color: _danger),
+            label: const Text(
+              'Cancel upload',
+              style: TextStyle(color: _danger),
+            ),
+          ),
+        ],
       ],
     );
   }

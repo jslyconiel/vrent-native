@@ -211,17 +211,6 @@ async function claimCompletion({
         );
       }
 
-      // Videos remain unavailable until
-      // complete video validation exists.
-
-      if (session.mediaType === 'video') {
-        throw new UploadSessionError(
-          'Video verification is not enabled.',
-          503,
-          'VIDEO_VERIFICATION_PENDING'
-        );
-      }
-
       const finalizedObjectKey =
         createFinalizedObjectKey({
           ownerId,

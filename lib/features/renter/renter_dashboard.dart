@@ -6,7 +6,6 @@ import '../../services/auth_service.dart';
 
 import '../../shared/widgets/premium_background.dart';
 import '../../shared/widgets/premium_navigation.dart';
-import '../../shared/widgets/premium_empty_state.dart';
 import '../../shared/widgets/premium_button.dart';
 import '../../shared/widgets/glass_panel.dart';
 import '../messaging/widgets/dashboard_inbox.dart';
@@ -305,34 +304,6 @@ class _RenterDashboardState extends State<RenterDashboard> {
 
     return (names.first[0] + names.last[0]).toUpperCase();
   }
-  void _showNotifications() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      isScrollControlled: true,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      builder: (context) {
-        return const SafeArea(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: PremiumEmptyState(
-                icon: Icons.notifications_none,
-                title: 'Notifications',
-                description:
-                    'Notification management will be '
-                    'available in a future update.',
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildProfile() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),

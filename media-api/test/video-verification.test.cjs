@@ -49,10 +49,10 @@ function createMetadata({
   };
 }
 
-test('video processing is disabled', () => {
+test('video processing pipeline is ready', () => {
   assert.equal(
-    VIDEO_POLICY.enabled,
-    false
+    VIDEO_POLICY.pipelineReady,
+    true
   );
 });
 

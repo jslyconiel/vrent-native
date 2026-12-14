@@ -6,7 +6,6 @@ import '../../services/auth_service.dart';
 
 import '../../shared/widgets/premium_background.dart';
 import '../../shared/widgets/premium_navigation.dart';
-import '../../shared/widgets/premium_empty_state.dart';
 import '../../shared/widgets/premium_button.dart';
 import '../../shared/widgets/glass_panel.dart';
 import '../messaging/widgets/dashboard_inbox.dart';
@@ -315,38 +314,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       ),
     );
   }
-  // ==========================================
-  // NOTIFICATIONS
-  // ==========================================
-
-  void _showNotifications() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      isScrollControlled: true,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      builder: (context) {
-        return const SafeArea(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: PremiumEmptyState(
-                icon: Icons.notifications_none,
-                title: 'Notifications',
-                description:
-                    'Owner notifications will be '
-                    'connected in a future phase.',
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   // ==========================================
   // OWNER PROFILE
   // ==========================================

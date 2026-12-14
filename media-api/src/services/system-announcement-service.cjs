@@ -131,7 +131,7 @@ function createSystemAnnouncementService(db) {
       const admin = adminSnapshot.data();
 
       if (
-        !['admin', 'superAdmin'].includes(admin.role) ||
+        !['admin', 'super_admin'].includes(admin.role) ||
         admin.isSuspended !== false
       ) {
         throw new Error('Administrator access denied.');

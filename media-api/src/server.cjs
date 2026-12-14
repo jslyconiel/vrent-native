@@ -47,6 +47,24 @@ const {
   './routes/property-location-routes.cjs'
 );
 
+const {
+  createPaymentRoutes,
+} = require(
+  './routes/payment-routes.cjs'
+);
+
+const {
+  createAnnouncementRoutes,
+} = require(
+  './routes/announcement-routes.cjs'
+);
+
+const {
+  createSystemAnnouncementRoutes,
+} = require(
+  './routes/system-announcement-routes.cjs'
+);
+
 // ==========================================
 // FIREBASE SERVICES
 // ==========================================
@@ -224,6 +242,38 @@ app.use(
 
     serverTimestamp: () =>
       FieldValue.serverTimestamp(),
+  })
+);
+
+// ==========================================
+// PAYMENT ROUTES
+// ==========================================
+
+app.use(
+  '/',
+  createPaymentRoutes({
+    db,
+    auth,
+  })
+);
+
+// ==========================================
+// ANNOUNCEMENT ROUTES
+// ==========================================
+
+app.use(
+  '/',
+  createAnnouncementRoutes({
+    db,
+    auth,
+  })
+);
+
+app.use(
+  '/',
+  createSystemAnnouncementRoutes({
+    db,
+    auth,
   })
 );
 

@@ -114,10 +114,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   bool get _canPrepare =>
       _canAccess && widget.user.isVerified && !widget.room.isRestricted;
 
-  // Keep actual uploads disabled until
-  // backend integration has been verified.
-
-  static const bool _integrationReady = false;
+  static const bool _integrationReady = true;
 
   bool get _canUpload =>
       _integrationReady &&

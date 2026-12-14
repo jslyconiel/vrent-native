@@ -362,6 +362,35 @@ router.post(
   }
 );
 
+// CANCEL UPLOAD AND RESTORE QUOTA
+
+router.post(
+  '/sessions/:sessionId/cancel',
+  authenticate,
+  requireVerifiedOwner,
+  async (req, res) => {
+    try {
+      const {
+        cancelUploadSession,
+      } = require(
+        '../services/session-recovery-service.cjs'
+      );
+
+      const cancelled =
+        await cancelUploadSession({
+          ownerId: req.user.uid,
+          sessionId: req.params.sessionId,
+        });
+
+      return res.json({
+        success: true,
+        cancelled,
+      });
+    } catch (error) {
+      return sendError(res, error);
+    }
+  }
+);
 
 // ==========================================
 // COMPLETE UPLOAD
