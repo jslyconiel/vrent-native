@@ -93,6 +93,45 @@ class AuthService {
     await _auth.currentUser?.getIdToken(true);
   }
 
+  Future<void> updateProfile({
+    required String uid,
+    required String fullName,
+    required String phoneNumber,
+    required String location,
+    required String barangay,
+  }) async {
+    final user = _auth.currentUser;
+
+    if (user == null || user.uid != uid) {
+      throw StateError('Your session has changed.');
+    }
+
+    final cleanName = fullName.trim();
+    final cleanPhone = phoneNumber.trim();
+    final cleanLocation = location.trim();
+    final cleanBarangay = barangay.trim();
+
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      throw ArgumentError('Enter a valid full name.');
+    }
+
+    if (cleanPhone.isNotEmpty &&
+        !RegExp(r'^[0-9+()\- ]{7,20}$').hasMatch(cleanPhone)) {
+      throw ArgumentError('Enter a valid phone number.');
+    }
+
+    if (cleanLocation.length > 250 || cleanBarangay.length > 100) {
+      throw ArgumentError('Location details are too long.');
+    }
+
+    await _db.collection('users').doc(uid).update({
+      'fullName': cleanName,
+      'phoneNumber': cleanPhone,
+      'location': cleanLocation,
+      'barangay': cleanBarangay,
+    });
+  }
+
   // Reset password.
   Future<void> resetPassword(String email) async {
     await _auth.sendPasswordResetEmail(email: email.trim());

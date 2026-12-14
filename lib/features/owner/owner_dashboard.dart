@@ -6,7 +6,6 @@ import '../../services/auth_service.dart';
 
 import '../../shared/widgets/premium_background.dart';
 import '../../shared/widgets/premium_navigation.dart';
-import '../../shared/widgets/premium_button.dart';
 import '../../shared/widgets/glass_panel.dart';
 import '../messaging/widgets/dashboard_inbox.dart';
 import '../notifications/widgets/notification_bell.dart';
@@ -271,16 +270,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             ),
           ),
 
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: _logout,
-            icon: const Icon(
-              Icons.logout_rounded,
-              color: Color(0xFFE57373),
-              size: 24,
-            ),
-          ),
-
           NotificationBell(
             currentUserId: widget.user.uid,
             isSuspended: widget.user.isSuspended,
@@ -335,24 +324,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
 
               const SizedBox(height: 24),
 
-              OutlinedButton.icon(
-                onPressed: _logout,
-                icon: const Icon(
-                  Icons.logout_rounded,
-                  color: Color(0xFFE57373),
-                ),
-                label: const Text(
-                  'Log out',
-                  style: TextStyle(
-                    color: Color(0xFFE57373),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFE57373)),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-              ),
               const SizedBox(height: 20),
               _membershipCard(),
 
@@ -364,6 +335,17 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
               ),
 
               const SizedBox(height: 16),
+
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _editAccountDetails,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Edit details'),
+                ),
+              ),
+
+              const SizedBox(height: 8),
 
               GlassPanel(
                 padding: const EdgeInsets.all(8),
@@ -408,6 +390,36 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                       'Account status',
                       widget.user.isSuspended ? 'Restricted' : 'Active',
                     ),
+
+                    const Divider(),
+
+                    _profileTile(
+                      Icons.phone_outlined,
+                      'Phone number',
+                      widget.user.phoneNumber.isEmpty
+                          ? 'Not provided'
+                          : widget.user.phoneNumber,
+                    ),
+
+                    const Divider(),
+
+                    _profileTile(
+                      Icons.location_on_outlined,
+                      'Location',
+                      widget.user.location.isEmpty
+                          ? 'Not provided'
+                          : widget.user.location,
+                    ),
+
+                    const Divider(),
+
+                    _profileTile(
+                      Icons.map_outlined,
+                      'Barangay',
+                      widget.user.barangay.isEmpty
+                          ? 'Not provided'
+                          : widget.user.barangay,
+                    ),
                   ],
                 ),
               ),
@@ -451,13 +463,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
               ),
 
               const SizedBox(height: 30),
-
-              PremiumButton(
-                label: 'Sign out',
-                icon: Icons.logout_rounded,
-                outlined: true,
-                onPressed: _logout,
-              ),
 
               const SizedBox(height: 30),
 
@@ -569,6 +574,154 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   // ==========================================
   // PROFILE INFORMATION TILE
   // ==========================================
+
+  Future<void> _editAccountDetails() async {
+    final formKey = GlobalKey<FormState>();
+    final nameController = TextEditingController(text: widget.user.fullName);
+    final phoneController = TextEditingController(
+      text: widget.user.phoneNumber,
+    );
+    final locationController = TextEditingController(
+      text: widget.user.location,
+    );
+    final barangayController = TextEditingController(
+      text: widget.user.barangay,
+    );
+
+    bool saving = false;
+
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (dialogContext, setDialogState) {
+              Future<void> save() async {
+                if (saving || !(formKey.currentState?.validate() ?? false)) {
+                  return;
+                }
+
+                setDialogState(() => saving = true);
+
+                try {
+                  await AuthService().updateProfile(
+                    uid: widget.user.uid,
+                    fullName: nameController.text,
+                    phoneNumber: phoneController.text,
+                    location: locationController.text,
+                    barangay: barangayController.text,
+                  );
+
+                  if (!mounted || !dialogContext.mounted) return;
+
+                  Navigator.pop(dialogContext);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Account details updated.')),
+                  );
+                } catch (error) {
+                  if (!dialogContext.mounted) return;
+
+                  setDialogState(() => saving = false);
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        error is ArgumentError
+                            ? error.message.toString()
+                            : 'Unable to update account details.',
+                      ),
+                    ),
+                  );
+                }
+              }
+
+              return AlertDialog(
+                backgroundColor: AppColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(26),
+                ),
+                title: Text(
+                  'Edit account details',
+                  style: AppTheme.editorial(fontSize: 26),
+                ),
+                content: SizedBox(
+                  width: 420,
+                  child: Form(
+                    key: formKey,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextFormField(
+                            controller: nameController,
+                            decoration: const InputDecoration(
+                              labelText: 'Full name',
+                              prefixIcon: Icon(Icons.person_outline),
+                            ),
+                            validator: (value) {
+                              final name = value?.trim() ?? '';
+                              return name.length < 2
+                                  ? 'Enter your full name'
+                                  : null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: phoneController,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              labelText: 'Phone number',
+                              prefixIcon: Icon(Icons.phone_outlined),
+                              hintText: '+63 900 000 0000',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: locationController,
+                            maxLines: 2,
+                            decoration: const InputDecoration(
+                              labelText: 'Location / address',
+                              prefixIcon: Icon(Icons.location_on_outlined),
+                              hintText: 'House, street, or landmark',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: barangayController,
+                            decoration: const InputDecoration(
+                              labelText: 'Barangay',
+                              prefixIcon: Icon(Icons.map_outlined),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: saving
+                        ? null
+                        : () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton(
+                    onPressed: saving ? null : save,
+                    child: Text(saving ? 'Saving...' : 'Save'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      nameController.dispose();
+      phoneController.dispose();
+      locationController.dispose();
+      barangayController.dispose();
+    }
+  }
 
   Widget _profileTile(IconData icon, String title, String value) {
     return ListTile(

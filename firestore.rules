@@ -771,6 +771,9 @@ function validVerificationAuditCreation(logId) {
           'uid',
           'fullName',
           'email',
+          'phoneNumber',
+          'location',
+          'barangay',
           'role',
           'isVerified',
           'isSuspended',
@@ -813,13 +816,42 @@ allow update: if (
 
   && request.resource.data.diff(resource.data)
     .affectedKeys()
-    .hasOnly(['fullName'])
+    .hasOnly([
+      'fullName',
+      'phoneNumber',
+      'location',
+      'barangay'
+    ])
 
   && request.resource.data.fullName is string
 
   && request.resource.data.fullName.size() >= 2
 
   && request.resource.data.fullName.size() <= 100
+ 
+  && (
+    !request.resource.data.keys().hasAny(['phoneNumber'])
+    || (
+      request.resource.data.phoneNumber is string
+      && request.resource.data.phoneNumber.size() <= 20
+    )
+  )
+
+  && (
+    !request.resource.data.keys().hasAny(['location'])
+    || (
+      request.resource.data.location is string
+      && request.resource.data.location.size() <= 250
+    )
+  )
+
+  && (
+    !request.resource.data.keys().hasAny(['barangay'])
+    || (
+      request.resource.data.barangay is string
+      && request.resource.data.barangay.size() <= 100
+    )
+  )
 
 ) || validSuspensionUpdate(uid)
   || validOwnerVerificationUpdate(uid)

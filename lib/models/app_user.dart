@@ -4,6 +4,9 @@ class AppUser {
   final String uid;
   final String fullName;
   final String email;
+  final String phoneNumber;
+  final String location;
+  final String barangay;
   final UserRole role;
   final bool isVerified;
   final bool isSuspended;
@@ -12,6 +15,9 @@ class AppUser {
     required this.uid,
     required this.fullName,
     required this.email,
+    this.phoneNumber = '',
+    this.location = '',
+    this.barangay = '',
     required this.role,
     this.isVerified = false,
     this.isSuspended = false,
@@ -30,6 +36,9 @@ class AppUser {
       uid: uid,
       fullName: (data['fullName'] as String? ?? ''),
       email: (data['email'] as String? ?? ''),
+      phoneNumber: (data['phoneNumber'] as String? ?? ''),
+      location: (data['location'] as String? ?? ''),
+      barangay: (data['barangay'] as String? ?? ''),
       role: role,
       isVerified: data['isVerified'] == true,
       isSuspended: data['isSuspended'] == true,
@@ -50,6 +59,9 @@ class AppUser {
       'uid': uid,
       'fullName': fullName,
       'email': email,
+      'phoneNumber': phoneNumber,
+      'location': location,
+      'barangay': barangay,
       'role': roleName,
       'isVerified': isVerified,
       'isSuspended': isSuspended,
