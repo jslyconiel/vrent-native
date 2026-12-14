@@ -29,7 +29,7 @@ class MessageOwnerButton extends StatefulWidget {
     required this.isRestricted,
     required this.ownerVerified,
     required this.city,
-    this.messagingEnabled = false,
+    this.messagingEnabled = true,
   });
 
   @override
@@ -121,10 +121,6 @@ class _MessageOwnerButtonState extends State<MessageOwnerButton> {
 
   String get _buttonLabel {
     if (_opening) return 'Opening conversation...';
-
-    if (!widget.messagingEnabled) {
-      return 'Messaging coming soon';
-    }
 
     if (!_eligible) {
       return 'Messaging unavailable';

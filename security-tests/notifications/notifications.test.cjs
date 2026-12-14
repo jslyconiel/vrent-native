@@ -26,6 +26,7 @@ const {
 } = require('node:test');
 
 const fs = require('node:fs');
+const path = require('node:path');
 
 let env;
 
@@ -86,7 +87,10 @@ before(async () => {
       host: '127.0.0.1',
       port: 8186,
       rules: fs.readFileSync(
-        'firestore.notifications.candidate.rules',
+        path.resolve(
+          __dirname,
+          '../../config/firebase-tests/rules/firestore.notifications.candidate.rules'
+        ),
         'utf8'
       ),
     },

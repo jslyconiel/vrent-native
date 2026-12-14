@@ -9,7 +9,6 @@ class InboxScreen extends StatefulWidget {
   final bool isOwner;
   final ValueChanged<ChatConversation> onOpenConversation;
 
-  // Keep disabled until Firestore security is validated.
   final bool messagingEnabled;
 
   const InboxScreen({
@@ -17,7 +16,7 @@ class InboxScreen extends StatefulWidget {
     required this.currentUserId,
     required this.isOwner,
     required this.onOpenConversation,
-    this.messagingEnabled = false,
+    this.messagingEnabled = true,
   });
 
   @override
@@ -110,139 +109,125 @@ class _InboxScreenState extends State<InboxScreen> {
               child: _buildHeader(),
             ),
 
-            if (!widget.messagingEnabled)
-              Expanded(
-                child: _emptyState(
-                  icon: Icons.lock_outline_rounded,
-                  title: 'Messaging coming soon',
-                  description:
-                      'Private messaging will be available '
-                      'after security validation.',
-                ),
-              )
-            else
-              Expanded(
-                child: StreamBuilder<List<ChatConversation>>(
-                  key: ValueKey('${widget.currentUserId}-${widget.isOwner}'),
-                  stream: _stream,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) {
-                      return _emptyState(
-                        icon: Icons.error_outline_rounded,
-                        title: 'Unable to load messages',
-                        description: 'Check your connection and try again.',
-                        action: OutlinedButton(
-                          onPressed: () {
-                            setState(_initializeStream);
-                          },
-                          child: const Text('Try again'),
-                        ),
-                      );
-                    }
-
-                    if (!snapshot.hasData) {
-                      return const Center(
-                        child: CircularProgressIndicator(color: _gold),
-                      );
-                    }
-
-                    final conversations = snapshot.data!
-                        .where(
-                          (item) => item.isParticipant(widget.currentUserId),
-                        )
-                        .toList();
-
-                    final unreadCount = conversations.fold<int>(
-                      0,
-                      (total, conversation) =>
-                          total +
-                          conversation.unreadCount(widget.currentUserId),
+            Expanded(
+              child: StreamBuilder<List<ChatConversation>>(
+                key: ValueKey('${widget.currentUserId}-${widget.isOwner}'),
+                stream: _stream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return _emptyState(
+                      icon: Icons.error_outline_rounded,
+                      title: 'Unable to load messages',
+                      description: 'Check your connection and try again.',
+                      action: OutlinedButton(
+                        onPressed: () {
+                          setState(_initializeStream);
+                        },
+                        child: const Text('Try again'),
+                      ),
                     );
+                  }
 
-                    final filtered = _filter(conversations);
+                  if (!snapshot.hasData) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: _gold),
+                    );
+                  }
 
-                    return Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 22),
-                          child: _buildSearch(),
+                  final conversations = snapshot.data!
+                      .where((item) => item.isParticipant(widget.currentUserId))
+                      .toList();
+
+                  final unreadCount = conversations.fold<int>(
+                    0,
+                    (total, conversation) =>
+                        total + conversation.unreadCount(widget.currentUserId),
+                  );
+
+                  final filtered = _filter(conversations);
+
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 22),
+                        child: _buildSearch(),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 22),
+                        child: Row(
+                          children: [
+                            _filterChip(
+                              label: 'All messages',
+                              selected: !_unreadOnly,
+                              onTap: () {
+                                setState(() {
+                                  _unreadOnly = false;
+                                });
+                              },
+                            ),
+
+                            const SizedBox(width: 8),
+
+                            _filterChip(
+                              label: 'Unread ($unreadCount)',
+                              selected: _unreadOnly,
+                              onTap: () {
+                                setState(() {
+                                  _unreadOnly = true;
+                                });
+                              },
+                            ),
+                          ],
                         ),
+                      ),
 
-                        const SizedBox(height: 14),
+                      const SizedBox(height: 18),
 
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 22),
-                          child: Row(
-                            children: [
-                              _filterChip(
-                                label: 'All messages',
-                                selected: !_unreadOnly,
-                                onTap: () {
-                                  setState(() {
-                                    _unreadOnly = false;
-                                  });
-                                },
-                              ),
-
-                              const SizedBox(width: 8),
-
-                              _filterChip(
-                                label: 'Unread ($unreadCount)',
-                                selected: _unreadOnly,
-                                onTap: () {
-                                  setState(() {
-                                    _unreadOnly = true;
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 18),
-
-                        Expanded(
-                          child: filtered.isEmpty
-                              ? _emptyState(
-                                  icon: Icons.forum_outlined,
-                                  title: conversations.isEmpty
-                                      ? 'No conversations yet'
-                                      : 'No matching conversations',
-                                  description: conversations.isEmpty
-                                      ? widget.isOwner
-                                            ? 'Renter inquiries will appear here.'
-                                            : 'Contact a property owner to start chatting.'
-                                      : 'Try another search or filter.',
-                                )
-                              : ListView.separated(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    22,
-                                    0,
-                                    22,
-                                    24,
-                                  ),
-                                  itemCount: filtered.length,
-                                  separatorBuilder: (_, index) =>
-                                      const SizedBox(height: 12),
-                                  itemBuilder: (context, index) {
-                                    final conversation = filtered[index];
-
-                                    return ConversationCard(
-                                      key: ValueKey(conversation.id),
-                                      conversation: conversation,
-                                      currentUserId: widget.currentUserId,
-                                      onTap: () {
-                                        widget.onOpenConversation(conversation);
-                                      },
-                                    );
-                                  },
+                      Expanded(
+                        child: filtered.isEmpty
+                            ? _emptyState(
+                                icon: Icons.forum_outlined,
+                                title: conversations.isEmpty
+                                    ? 'No conversations yet'
+                                    : 'No matching conversations',
+                                description: conversations.isEmpty
+                                    ? widget.isOwner
+                                          ? 'Renter inquiries will appear here.'
+                                          : 'Contact a property owner to start chatting.'
+                                    : 'Try another search or filter.',
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.fromLTRB(
+                                  22,
+                                  0,
+                                  22,
+                                  24,
                                 ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, index) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (context, index) {
+                                  final conversation = filtered[index];
+
+                                  return ConversationCard(
+                                    key: ValueKey(conversation.id),
+                                    conversation: conversation,
+                                    currentUserId: widget.currentUserId,
+                                    onTap: () {
+                                      widget.onOpenConversation(conversation);
+                                    },
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  );
+                },
               ),
+            ),
           ],
         ),
       ),

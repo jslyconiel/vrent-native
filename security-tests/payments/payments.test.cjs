@@ -120,7 +120,8 @@ before(async () => {
       port: 8187,
       rules: fs.readFileSync(
         path.resolve(
-          'firestore.payments.candidate.rules'
+          __dirname,
+          '../../config/firebase-tests/rules/firestore.payments.candidate.rules'
         ),
         'utf8'
       ),

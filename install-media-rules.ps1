@@ -4,7 +4,7 @@ Set-Location $PSScriptRoot
 
 $rulesPath = Join-Path $PSScriptRoot "firestore.rules"
 
-$mediaPath = Join-Path $PSScriptRoot "media_rules.txt"
+$mediaPath = Join-Path $PSScriptRoot "docs\source-dumps\media_rules.txt"
 
 Write-Host ""
 Write-Host "====================================="

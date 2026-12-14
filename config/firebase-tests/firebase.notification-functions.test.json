@@ -1,14 +1,14 @@
 {
   "functions": [
     {
-      "source": "notification-functions",
+      "source": "../../notification-functions",
       "codebase": "vrent-notifications",
       "runtime": "nodejs22"
     }
   ],
   "firestore": {
-    "rules": "firestore.notifications.candidate.rules",
-    "indexes": "firestore.indexes.json"
+    "rules": "rules/firestore.notifications.candidate.rules",
+    "indexes": "../../firestore.indexes.json"
   },
   "emulators": {
     "auth": {

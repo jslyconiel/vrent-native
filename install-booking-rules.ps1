@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 $rulesPath = Join-Path $PSScriptRoot "firestore.rules"
-$bookingPath = Join-Path $PSScriptRoot "booking_rules.txt"
+$bookingPath = Join-Path $PSScriptRoot "docs\source-dumps\booking_rules.txt"
 
 if (-not (Test-Path $rulesPath)) {
     throw "firestore.rules not found."

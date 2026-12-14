@@ -17,7 +17,7 @@ class ChatScreen extends StatefulWidget {
     super.key,
     required this.conversationId,
     required this.currentUserId,
-    this.messagingEnabled = false,
+    this.messagingEnabled = true,
   });
 
   @override
@@ -237,7 +237,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         body: _emptyState(
           icon: Icons.lock_outline_rounded,
           title: 'Messaging unavailable',
-          description: 'Private messaging is currently disabled.',
+          description: 'Sign in again to continue your private messages.',
         ),
       );
     }

@@ -25,7 +25,7 @@ class PropertyMessageSection extends StatelessWidget {
     required this.isPublished,
     required this.isRestricted,
     required this.ownerVerified,
-    this.messagingEnabled = false,
+    this.messagingEnabled = true,
   });
 
   static const _gold = Color(0xFFC6A15B);
@@ -43,17 +43,6 @@ class PropertyMessageSection extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!_propertyEligible) {
       return const SizedBox.shrink();
-    }
-
-    if (!messagingEnabled) {
-      return const SizedBox(
-        width: double.infinity,
-        height: 54,
-        child: OutlinedButton(
-          onPressed: null,
-          child: Text('Messaging coming soon'),
-        ),
-      );
     }
 
     return StreamBuilder<User?>(

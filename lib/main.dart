@@ -38,23 +38,17 @@ class VRentApp extends StatelessWidget {
         return LayoutBuilder(
           builder: (context, constraints) {
             final usePhoneFrame =
-                constraints.maxWidth >= 700 &&
-                constraints.maxHeight >= 700;
+                constraints.maxWidth >= 700 && constraints.maxHeight >= 700;
 
             if (!usePhoneFrame) {
-              return ColoredBox(
-                color: AppColors.background,
-                child: child,
-              );
+              return ColoredBox(color: AppColors.background, child: child);
             }
 
             final availableWidth = constraints.maxWidth - 32;
             final availableHeight = constraints.maxHeight - 32;
 
-            final frameWidth =
-                availableWidth < 470 ? availableWidth : 470.0;
-            final frameHeight =
-                availableHeight < 940 ? availableHeight : 940.0;
+            final frameWidth = availableWidth < 470 ? availableWidth : 470.0;
+            final frameHeight = availableHeight < 940 ? availableHeight : 940.0;
 
             return ColoredBox(
               color: const Color(0xFF061711),
@@ -124,7 +118,11 @@ class _WebAndroidStatusBar extends StatelessWidget {
           const Spacer(),
           const Icon(Icons.wifi_rounded, size: 11, color: AppColors.sage),
           const SizedBox(width: 5),
-          const Icon(Icons.battery_full_rounded, size: 12, color: AppColors.sage),
+          const Icon(
+            Icons.battery_full_rounded,
+            size: 12,
+            color: AppColors.sage,
+          ),
         ],
       ),
     );

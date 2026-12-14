@@ -1,21 +1,22 @@
 {
   "firestore": {
-    "rules": "firestore.messaging.candidate.rules"
+    "rules": "rules/firestore.payments.candidate.rules",
+    "indexes": "../../firestore.indexes.json"
   },
   "emulators": {
     "auth": {
       "host": "127.0.0.1",
-      "port": 9195
+      "port": 9197
     },
     "firestore": {
       "host": "127.0.0.1",
-      "port": 8185
+      "port": 8187
     },
     "hub": {
-      "port": 4505
+      "port": 4507
     },
     "logging": {
-      "port": 4605
+      "port": 4607
     },
     "ui": {
       "enabled": false

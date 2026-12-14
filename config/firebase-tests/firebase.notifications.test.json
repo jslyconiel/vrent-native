@@ -1,6 +1,6 @@
 {
   "firestore": {
-    "rules": "firestore.notifications.candidate.rules"
+    "rules": "rules/firestore.notifications.candidate.rules"
   },
   "emulators": {
     "auth": {

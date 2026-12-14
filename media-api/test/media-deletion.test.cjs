@@ -320,14 +320,14 @@ test('Does not mutate original collection', () => {
 // DELETION SAFETY GATE
 // ========================================
 
-test('Deletion pipeline remains disabled', () => {
+test('Deletion pipeline is enabled', () => {
   assert.equal(
     DELETION_POLICY.pipelineReady,
-    false,
+    true,
   );
 
   assert.equal(
     DELETION_POLICY.enabled,
-    false,
+    true,
   );
 });

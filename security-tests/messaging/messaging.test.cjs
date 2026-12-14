@@ -177,7 +177,7 @@ before(async () => {
       rules: fs.readFileSync(
         path.resolve(
           __dirname,
-          '../../firestore.messaging.candidate.rules'
+          '../../config/firebase-tests/rules/firestore.messaging.candidate.rules'
         ),
         'utf8'
       ),
