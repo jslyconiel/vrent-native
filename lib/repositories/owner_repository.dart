@@ -422,12 +422,65 @@ class OwnerRepository {
   // ==========================================
 
   Future<void> deleteProperty(String roomId) async {
-    // Permanent deletion remains disabled to protect
-    // bookings, tenants, payments and property media.
+    final uid = _uid;
+    final id = roomId.trim();
 
-    throw StateError(
-      'Permanent property deletion is currently disabled. '
-      'Unpublish the property instead.',
-    );
+    if (id.isEmpty || id.contains('/')) {
+      throw StateError('Invalid property ID.');
+    }
+
+    final bookings = await _db
+        .collection('booking_requests')
+        .where('ownerId', isEqualTo: uid)
+        .where('roomId', isEqualTo: id)
+        .limit(100)
+        .get(const GetOptions(source: Source.server));
+
+    final hasOpenBooking = bookings.docs.any((booking) {
+      final status = booking.data()['status'];
+      return status == 'pending' ||
+          status == 'approved' ||
+          status == 'active';
+    });
+
+    if (hasOpenBooking) {
+      throw StateError(
+        'This property has pending or active bookings '
+        'and cannot be deleted yet.',
+      );
+    }
+
+    final reference = _rooms.doc(id);
+
+    await _db.runTransaction<void>((transaction) async {
+      final snapshot = await transaction.get(reference);
+
+      if (!snapshot.exists) {
+        throw StateError('Property not found.');
+      }
+
+      final data = snapshot.data();
+
+      if (data == null) {
+        throw StateError('Property information is unavailable.');
+      }
+
+      if (data['ownerId'] != uid) {
+        throw StateError('You cannot delete another owner\'s property.');
+      }
+
+      final totalSlots = data['totalSlots'];
+      final slotsAvailable = data['slotsAvailable'];
+
+      if (totalSlots is int &&
+          slotsAvailable is int &&
+          slotsAvailable != totalSlots) {
+        throw StateError(
+          'Properties with occupied spaces cannot be deleted.',
+        );
+      }
+
+      transaction.delete(reference);
+    });
   }
 }

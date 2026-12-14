@@ -119,17 +119,16 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
     String? mainPropertyId;
 
     if (room == null) {
-      final existing =
-          await _repository.watchProperties().first.timeout(
+      final existing = await _repository.watchProperties().first.timeout(
         const Duration(seconds: 15),
       );
       branchNumber = existing.isEmpty ? 1 : existing.length + 1;
-      final mainMatches =
-          existing.where((item) => !item.isBranch).toList();
-      final mainProperty =
-          mainMatches.isEmpty ? null : mainMatches.first;
+      final mainMatches = existing.where((item) => !item.isBranch).toList();
+      final mainProperty = mainMatches.isEmpty ? null : mainMatches.first;
       mainPropertyId = mainProperty?.id;
     }
+
+    if (!mounted) return;
 
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -296,11 +295,6 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
 
   Future<void> _delete(Room room) async {
     if (!_canManage) return;
-
-    if (room.isPublished) {
-      _message('Unpublish this property first.');
-      return;
-    }
 
     if (room.slotsAvailable != room.totalSlots) {
       _message('Properties with occupied spaces cannot be deleted.');

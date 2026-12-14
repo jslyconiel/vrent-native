@@ -37,6 +37,22 @@ function getStorageConfig() {
   const apiSecret =
     process.env.CLOUDINARY_API_SECRET;
 
+  const assetType =
+    process.env.CLOUDINARY_ASSET_TYPE ||
+    'authenticated';
+
+  // Public delivery types would bypass the
+  // signed-URL privacy model.
+  if (
+    !['authenticated', 'private'].includes(
+      assetType
+    )
+  ) {
+    throw new Error(
+      'CLOUDINARY_ASSET_TYPE must be authenticated or private.'
+    );
+  }
+
   if (!configured) {
     cloudinary.config({
       cloud_name: cloudName,
@@ -60,9 +76,7 @@ function getStorageConfig() {
     // Authenticated assets are only deliverable
     // through signed URLs, matching the previous
     // private-bucket behaviour.
-    assetType:
-      process.env.CLOUDINARY_ASSET_TYPE ||
-      'authenticated',
+    assetType,
 
     // Optional folder prefix for the public ID.
     // The Firestore objectKey stays unchanged.

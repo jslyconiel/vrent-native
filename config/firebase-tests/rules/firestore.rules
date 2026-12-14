@@ -858,7 +858,19 @@ allow update: if (
   || validRoleUpdate(uid);
 
 
-      allow delete: if false;
+      allow delete: if
+        isVerifiedOwner()
+
+        && resource.data.ownerId == request.auth.uid
+
+        && resource.data.isRestricted == false
+
+        && resource.data.totalSlots is int
+
+        && resource.data.slotsAvailable is int
+
+        && resource.data.slotsAvailable
+          == resource.data.totalSlots;
 
       // FAVORITES
 

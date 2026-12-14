@@ -336,11 +336,23 @@ void main() {
         'propertyId': propertyId,
 
         'upload': {
-          'url': 'https://storage.example.com/upload?signature=test',
+          'url': 'https://api.cloudinary.com/v1_1/demo/auto/upload',
 
-          'method': 'PUT',
+          'method': 'POST',
 
-          'headers': {'Content-Type': 'image/jpeg'},
+          'headers': <String, String>{},
+
+          'fields': {
+            'api_key': '123456789012345',
+
+            'timestamp': '173719931',
+
+            'signature': 'test-signature',
+
+            'public_id': 'properties/test/upload',
+
+            'type': 'authenticated',
+          },
 
           'contentLength': 5,
 
@@ -351,9 +363,11 @@ void main() {
 
     final authorization = await service.getUploadUrl(sessionId);
 
-    expect(authorization.method, 'PUT');
+    expect(authorization.method, 'POST');
 
     expect(authorization.url.scheme, 'https');
+
+    expect(authorization.fields['public_id'], 'properties/test/upload');
 
     expect(authorization.contentLength, 5);
 
@@ -370,11 +384,23 @@ void main() {
         'propertyId': propertyId,
 
         'upload': {
-          'url': 'http://storage.example.com/upload',
+          'url': 'http://api.cloudinary.com/v1_1/demo/auto/upload',
 
-          'method': 'PUT',
+          'method': 'POST',
 
           'headers': <String, String>{},
+
+          'fields': <String, String>{
+            'api_key': '123456789012345',
+
+            'timestamp': '173719931',
+
+            'signature': 'test-signature',
+
+            'public_id': 'properties/test/upload',
+
+            'type': 'authenticated',
+          },
 
           'contentLength': 5,
 

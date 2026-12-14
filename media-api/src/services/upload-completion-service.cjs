@@ -219,7 +219,13 @@ async function claimCompletion({
 
           mediaId: session.mediaId,
 
-          extension: 'webp',
+          // Cloudinary resolves the delivery
+          // resource type from the key extension,
+          // so videos keep their real format.
+          extension:
+            session.mediaType === 'video'
+              ? 'mp4'
+              : 'webp',
         });
 
       const processingExpiresAt =

@@ -2033,9 +2033,19 @@ allow get, list: if activeUser()
 
   );
 
-  // Permanent deletion remains disabled.
+  allow delete: if
+    isVerifiedOwner()
 
-  allow delete: if false;
+    && resource.data.ownerId == request.auth.uid
+
+    && resource.data.isRestricted == false
+
+    && resource.data.totalSlots is int
+
+    && resource.data.slotsAvailable is int
+
+    && resource.data.slotsAvailable
+      == resource.data.totalSlots;
 }
 
     // ADMINISTRATIVE AUDIT LOGS
