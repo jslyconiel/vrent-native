@@ -5,21 +5,33 @@ import '../theme/vrent_design.dart';
 class VRentEmptyState extends StatelessWidget {
   const VRentEmptyState({
     super.key,
-    required this.icon,
+    this.icon,
     required this.title,
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.assetPath,
   });
 
-  final IconData icon;
+  final Object? icon; // IconData or null if using assetPath
   final String title;
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final String? assetPath; // Asset path like 'assets/icons/bell_notifications.png'
 
   @override
   Widget build(BuildContext context) {
+    IconData? iconData;
+    ImageProvider? imageProvider;
+
+    final hasAssetPath = assetPath?.isNotEmpty ?? false;
+    if (hasAssetPath) {
+      imageProvider = AssetImage(assetPath!);
+    } else if (icon is IconData) {
+      iconData = icon as IconData;
+    }
+
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -36,7 +48,9 @@ class VRentEmptyState extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: VRentDesign.border),
                 ),
-                child: Icon(icon, size: 36, color: VRentDesign.gold),
+                child: imageProvider != null
+                    ? Image(image: imageProvider, width: 36, height: 36)
+                    : Icon(iconData, size: 36, color: VRentDesign.gold),
               ),
               const SizedBox(height: 24),
               Text(

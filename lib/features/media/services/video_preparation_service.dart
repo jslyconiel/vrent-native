@@ -52,6 +52,7 @@ class VideoPreparationService {
       height: height,
       checksum: checksum,
       caption: normalizedCaption,
+      localPath: file.path,
     );
   }
 }

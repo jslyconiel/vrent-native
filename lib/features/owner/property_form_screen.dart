@@ -1,13 +1,21 @@
-import 'dart:typed_data';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore;
 
-import '../media/services/image_processing_service.dart';
+import '../media/models/media_upload_progress.dart';
+import '../media/models/prepared_media.dart';
+import '../media/models/prepared_video.dart';
+import '../media/widgets/prepared_media_card.dart';
+import '../media/widgets/prepared_video_card.dart';
+
+import '../media/services/local_video_controller.dart';
+import '../media/services/media_picker_service.dart';
 import '../media/services/media_upload_service.dart';
+import '../media/services/owner_video_workflow_service.dart';
 import '../../core/media/media_config.dart';
 
-import 'package:image_picker/image_picker.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
+import 'package:video_player/video_player.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:vrent/features/maps/config/service_area_config.dart';
 import 'package:vrent/features/maps/data/oroquieta_barangays.dart';
@@ -53,13 +61,20 @@ class PropertyFormScreen extends StatefulWidget {
 
 class _PropertyFormScreenState extends State<PropertyFormScreen> {
   final _repository = OwnerRepository();
-  final ImagePicker _galleryPicker = ImagePicker();
+  final _mediaPicker = MediaPickerService();
+  final _videoWorkflow = OwnerVideoWorkflowService();
+  final _uploader = MediaUploadService();
 
-  XFile? _selectedPhoto;
-  XFile? _selectedVideo;
-  Uint8List? _selectedPhotoBytes;
+  final List<PreparedMedia> _preparedPhotos = [];
+  final List<PreparedVideo> _preparedVideos = [];
+  final Map<String, MediaUploadProgress> _uploadProgress = {};
+  final Map<String, String> _failedUploadSessions = {};
 
   bool _pickingMedia = false;
+  bool _uploadingMedia = false;
+  MediaUploadCancellation? _uploadCancellation;
+  VideoWorkflowStage _videoStage = VideoWorkflowStage.selecting;
+  double _videoProgress = 0;
   StreamSubscription<dynamic>? _directorySubscription;
   List<String>? _remoteSchools;
   List<String>? _remoteLandmarks;
@@ -376,6 +391,13 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   @override
   void dispose() {
     _directorySubscription?.cancel();
+    _uploadCancellation?.cancel();
+    unawaited(_videoWorkflow.cancel());
+
+    if (!_uploadingMedia) {
+      _uploader.dispose();
+    }
+
     _totalSlots.removeListener(_syncInitialAvailability);
 
     for (final controller in [
@@ -723,53 +745,10 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       );
       _savedDraftId = propertyId;
       if (!mounted) return;
-      if (_selectedPhoto != null) {
-        if (!MediaConfig.isConfigured) {
-          _message(
-            'Draft saved. Photo remains selected; online storage is not configured.',
-          );
-          return;
-        }
-        final uploader = MediaUploadService();
-        try {
-          final photo = _selectedPhoto!;
-          final prepared = await const ImageProcessingService().prepareImage(
-            bytes: await photo.readAsBytes(),
-            fileName: photo.name,
-          );
-          final result = await uploader.uploadMedia(
-            propertyId: propertyId,
-            media: prepared,
-            onProgress: (progress) {
-              if (mounted) setState(() => _saveStatus = progress.stage.name);
-            },
-          );
-          if (!mounted) return;
-          if (!result.isCompleted) {
-            _message(
-              'Draft saved. Photo upload failed: ${result.errorMessage ?? "Try again."}',
-            );
-            return;
-          }
-          setState(() {
-            _selectedPhoto = null;
-            _selectedPhotoBytes = null;
-          });
-        } catch (_) {
-          _message('Draft saved. Photo upload could not complete. Try again.');
-          return;
-        } finally {
-          uploader.dispose();
-        }
-      }
-      if (_selectedVideo != null) {
-        _message(
-          'Draft saved. Video upload is not enabled; your selection is retained while this form is open.',
-        );
-        return;
-      }
 
-      if (!mounted) return;
+      final mediaComplete = await _uploadPendingMedia();
+
+      if (!mounted || !mediaComplete) return;
 
       Navigator.of(context).pop(true);
     } on FirebaseException catch (error) {
@@ -781,16 +760,228 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       } else if (error.code == 'unavailable') {
         _message('Firebase is unavailable. Check your internet connection.');
       } else {
-        _message('Unable to save property (${error.code}).');
+        _message(
+          'Unable to save property (${error.code}): ${error.message ?? error.toString()}',
+        );
       }
     } on StateError catch (error) {
       _message(error.message.toString());
-    } catch (_) {
-      _message('Unexpected error while saving property.');
+    } catch (error, stackTrace) {
+      debugPrint('Property save failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _message('Unexpected error while saving property: $error');
     } finally {
       if (mounted) {
         setState(() {
           _saving = false;
+          _saveStatus = '';
+        });
+      }
+    }
+  }
+
+  // ========================================
+  // SAVE-FIRST MEDIA UPLOAD
+  // ========================================
+
+  bool _isPending(PreparedMedia media) {
+    final progress = _uploadProgress[media.id];
+
+    return progress == null || !progress.isCompleted;
+  }
+
+  Future<void> _cleanupFailedSession(String mediaId) async {
+    final sessionId = _failedUploadSessions.remove(mediaId);
+
+    if (sessionId == null || sessionId.isEmpty) return;
+
+    await _uploader.cancelReservedSession(sessionId);
+  }
+
+  Future<bool> _uploadPendingMedia() async {
+    final propertyId = _savedDraftId;
+
+    if (propertyId == null) {
+      _message('Save the property draft before uploading media.');
+      return false;
+    }
+
+    if (_uploadingMedia) return false;
+
+    final photos = _preparedPhotos.where(_isPending).toList();
+    final videos = _preparedVideos
+        .where((video) => _isPending(video.toPreparedMedia()))
+        .map((video) => video.toPreparedMedia())
+        .toList();
+
+    final pending = [...photos, ...videos];
+
+    if (!MediaConfig.isConfigured) {
+      if (pending.isEmpty) {
+        _message('Draft saved successfully.');
+        return true;
+      }
+
+      _message(
+        'Draft saved. Prepared media is retained; online storage is not configured.',
+      );
+      return false;
+    }
+
+    if (pending.isEmpty) return true;
+
+    final cancellation = MediaUploadCancellation();
+
+    if (mounted) {
+      setState(() {
+        _uploadingMedia = true;
+        _uploadCancellation = cancellation;
+      });
+    }
+
+    var failed = false;
+
+    try {
+      for (
+        var offset = 0;
+        offset < pending.length;
+        offset += 5
+      ) {
+        final batch = pending.skip(offset).take(5).toList();
+
+        final result = await _uploader.uploadBatch(
+          propertyId: propertyId,
+          items: batch,
+          cancellation: cancellation,
+          onProgress: (batchResult) {
+            if (!mounted) return;
+
+            setState(() {
+              for (final progress in batchResult.items) {
+                _uploadProgress[progress.media.id] = progress;
+
+                if (progress.isCompleted) {
+                  _preparedPhotos.removeWhere(
+                    (item) => item.id == progress.media.id,
+                  );
+                  _preparedVideos.removeWhere(
+                    (item) => item.id == progress.media.id,
+                  );
+                  _failedUploadSessions.remove(progress.media.id);
+                }
+              }
+
+              final active = batchResult.items.lastOrNull;
+
+              if (active != null) {
+                _saveStatus = active.stage.label;
+              }
+            });
+          },
+        );
+
+        for (final progress in result.items) {
+          if (progress.isCompleted) continue;
+
+          failed = true;
+
+          if (progress.hasSession) {
+            _failedUploadSessions[progress.media.id] = progress.sessionId!;
+          }
+        }
+
+        if (failed || cancellation.isCancelled) break;
+      }
+    } catch (_) {
+      failed = true;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploadingMedia = false;
+          _uploadCancellation = null;
+          _saveStatus = '';
+        });
+      }
+    }
+
+    if (!mounted) return false;
+
+    if (failed) {
+      _message(
+        'Draft saved. Some media was not uploaded. '
+        'Your selections are retained; use Retry to continue.',
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  Future<void> _retryMediaItem(PreparedMedia media) async {
+    if (_uploadingMedia || _saving) return;
+
+    final propertyId = _savedDraftId;
+
+    if (propertyId == null) {
+      _message('Save the property draft before uploading media.');
+      return;
+    }
+
+    if (!MediaConfig.isConfigured) {
+      _message('Online storage is not configured. The selection is retained.');
+      return;
+    }
+
+    await _cleanupFailedSession(media.id);
+
+    final cancellation = MediaUploadCancellation();
+
+    setState(() {
+      _uploadingMedia = true;
+      _uploadCancellation = cancellation;
+      _saveStatus = 'Retrying upload';
+    });
+
+    try {
+      final result = await _uploader.uploadMedia(
+        propertyId: propertyId,
+        media: media,
+        cancellation: cancellation,
+        onProgress: (progress) {
+          if (!mounted) return;
+
+          setState(() {
+            _uploadProgress[media.id] = progress;
+            _saveStatus = progress.stage.label;
+          });
+        },
+      );
+
+      if (!mounted) return;
+
+      if (result.isCompleted) {
+        setState(() {
+          _preparedPhotos.removeWhere((item) => item.id == media.id);
+          _preparedVideos.removeWhere((item) => item.id == media.id);
+          _failedUploadSessions.remove(media.id);
+          _saveStatus = '';
+        });
+        _message('Media uploaded successfully.');
+        return;
+      }
+
+      if (result.hasSession) {
+        _failedUploadSessions[media.id] = result.sessionId!;
+      }
+
+      _message(result.errorMessage ?? 'Upload failed. Please retry again.');
+    } catch (_) {
+      _message('Upload failed. Please retry again.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploadingMedia = false;
+          _uploadCancellation = null;
           _saveStatus = '';
         });
       }
@@ -1473,36 +1664,46 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     ];
   }
 
-  Future<void> _pickGalleryPhoto() async {
-    if (_saving || _pickingMedia || !_canManage) return;
+  Future<void> _pickGalleryPhotos() async {
+    if (_saving ||
+        _pickingMedia ||
+        _uploadingMedia ||
+        !_canManage) {
+      return;
+    }
+
+    final remaining = MediaConfig.maximumImages - _preparedPhotos.length;
+
+    if (remaining <= 0) {
+      _message('The maximum of ${MediaConfig.maximumImages} photos is selected.');
+      return;
+    }
 
     setState(() => _pickingMedia = true);
 
     try {
-      final photo = await _galleryPicker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1920,
-        maxHeight: 1920,
-        imageQuality: 85,
+      final result = await _mediaPicker.pickPhotographs(
+        maximumItems: remaining,
       );
-
-      if (photo == null || !mounted) return;
-
-      if (await photo.length() > 10 * 1024 * 1024) {
-        _message('Please select a photo smaller than 10 MB.');
-        return;
-      }
-
-      final bytes = await photo.readAsBytes();
 
       if (!mounted) return;
 
-      setState(() {
-        _selectedPhoto = photo;
-        _selectedPhotoBytes = bytes;
-      });
-    } catch (_) {
-      _message('Unable to open the photo gallery.');
+      final existing = _preparedPhotos.map((item) => item.checksum).toSet();
+
+      final additions = result.items
+          .where((item) => existing.add(item.checksum))
+          .take(remaining)
+          .toList();
+
+      setState(() => _preparedPhotos.addAll(additions));
+
+      if (result.hasFailures) {
+        _message(result.failures.first.message);
+      } else if (additions.isNotEmpty) {
+        _message('${additions.length} photo(s) prepared for upload.');
+      }
+    } catch (error) {
+      _message(error.toString());
     } finally {
       if (mounted) {
         setState(() => _pickingMedia = false);
@@ -1511,153 +1712,382 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   }
 
   Future<void> _pickGalleryVideo() async {
-    if (_saving || _pickingMedia || !_canManage) return;
+    if (_saving ||
+        _pickingMedia ||
+        _uploadingMedia ||
+        !_canManage) {
+      return;
+    }
 
-    setState(() => _pickingMedia = true);
+    if (_preparedVideos.length >= MediaConfig.maximumVideos) {
+      _message('The maximum of ${MediaConfig.maximumVideos} videos is selected.');
+      return;
+    }
+
+    setState(() {
+      _pickingMedia = true;
+      _videoStage = VideoWorkflowStage.selecting;
+      _videoProgress = 0;
+    });
 
     try {
-      final video = await _galleryPicker.pickVideo(source: ImageSource.gallery);
+      final video = await _videoWorkflow.selectFromGallery(
+        onProgress: (stage, progress) {
+          if (!mounted) return;
 
-      if (video == null || !mounted) return;
+          setState(() {
+            _videoStage = stage;
+            _videoProgress = progress.clamp(0.0, 1.0);
+          });
+        },
+      );
 
-      final length = await video.length();
+      if (!mounted || video == null) return;
 
-      if (length > 50 * 1024 * 1024) {
-        _message('Please select a video smaller than 50 MB.');
+      if (_preparedVideos.any((item) => item.checksum == video.checksum)) {
+        _message('This video has already been prepared.');
         return;
       }
 
-      if (!mounted) return;
+      setState(() => _preparedVideos.add(video));
 
-      setState(() => _selectedVideo = video);
-    } catch (_) {
-      _message('Unable to open the video gallery.');
+      _message('Video compressed and prepared for upload.');
+    } catch (error) {
+      _message(error.toString());
     } finally {
       if (mounted) {
-        setState(() => _pickingMedia = false);
+        setState(() {
+          _pickingMedia = false;
+          _videoProgress = 0;
+        });
       }
     }
   }
 
+  Future<void> _cancelVideoPreparation() async {
+    await _videoWorkflow.cancel();
+
+    if (mounted) {
+      setState(() {
+        _pickingMedia = false;
+        _videoProgress = 0;
+      });
+    }
+  }
+
+  Future<void> _previewPreparedVideo(PreparedVideo video) async {
+    final path = video.localPath;
+
+    if (path == null || path.isEmpty) {
+      _message('This video preview is no longer available on this device.');
+      return;
+    }
+
+    final controller = createLocalVideoController(
+      XFile(
+        path,
+        name: video.fileName,
+        mimeType: video.contentType,
+      ),
+    );
+
+    try {
+      await controller.initialize();
+    } catch (_) {
+      controller.dispose();
+      _message('Unable to preview this video.');
+      return;
+    }
+
+    if (!mounted) {
+      controller.dispose();
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: AppColors.elevated,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AspectRatio(
+                  aspectRatio:
+                      controller.value.aspectRatio == 0
+                          ? 16 / 9
+                          : controller.value.aspectRatio,
+                  child: VideoPlayer(controller),
+                ),
+                const SizedBox(height: 12),
+                VideoProgressIndicator(controller, allowScrubbing: true),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    controller.dispose();
+  }
+
+  Future<void> _editMediaCaption(PreparedMedia media) async {
+    final controller = TextEditingController(text: media.caption);
+
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Media caption'),
+          content: TextField(
+            controller: controller,
+            maxLines: 3,
+            maxLength: 500,
+            decoration: const InputDecoration(
+              hintText: 'Optional caption',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(controller.text.trim()),
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+
+    if (updated == null || !mounted) return;
+
+    setState(() {
+      final index = _preparedPhotos.indexWhere((item) => item.id == media.id);
+
+      if (index >= 0) {
+        _preparedPhotos[index] = media.copyWith(caption: updated);
+      }
+
+      final videoIndex =
+          _preparedVideos.indexWhere((item) => item.id == media.id);
+
+      if (videoIndex >= 0) {
+        _preparedVideos[videoIndex] = _preparedVideos[videoIndex].copyWith(
+          caption: updated,
+        );
+      }
+    });
+  }
+
   List<Widget> _mediaInformation() {
     return [
-      Text('Property photograph', style: AppTheme.editorial(fontSize: 24)),
+      Text('Property photographs', style: AppTheme.editorial(fontSize: 24)),
+      const SizedBox(height: 8),
+      const Text(
+        'Select up to 15 photos. Images are compressed on your device '
+        'before upload.',
+        style: TextStyle(color: AppColors.sage, fontSize: 12, height: 1.5),
+      ),
       const SizedBox(height: 14),
 
-      if (_selectedPhotoBytes != null)
-        ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: AspectRatio(
-            aspectRatio: 1.65,
-            child: Image.memory(_selectedPhotoBytes!, fit: BoxFit.cover),
-          ),
-        )
+      if (_preparedPhotos.isEmpty)
+        _imagePreview()
       else
-        _imagePreview(),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final media in _preparedPhotos)
+              SizedBox(
+                width: 260,
+                child: PreparedMediaCard(
+                  media: media,
+                  onRemove: _saving || _uploadingMedia
+                      ? null
+                      : () => setState(
+                          () => _preparedPhotos.remove(media),
+                        ),
+                  onEditCaption: _saving || _uploadingMedia
+                      ? null
+                      : () => _editMediaCaption(media),
+                ),
+              ),
+          ],
+        ),
 
       const SizedBox(height: 16),
 
       PremiumButton(
-        label: _selectedPhoto == null
-            ? 'Choose photo from gallery'
-            : 'Replace photograph',
+        label: _preparedPhotos.isEmpty
+            ? 'Choose photos from gallery'
+            : 'Add more photos',
         icon: Icons.photo_library_outlined,
-        onPressed: _saving || _pickingMedia || !_canManage
+        onPressed: _saving ||
+                _pickingMedia ||
+                _uploadingMedia ||
+                !_canManage ||
+                _preparedPhotos.length >= MediaConfig.maximumImages
             ? null
-            : _pickGalleryPhoto,
+            : _pickGalleryPhotos,
       ),
-
-      if (_selectedPhoto != null)
-        TextButton.icon(
-          onPressed: _saving || _pickingMedia
-              ? null
-              : () {
-                  setState(() {
-                    _selectedPhoto = null;
-                    _selectedPhotoBytes = null;
-                  });
-                },
-          icon: const Icon(Icons.delete_outline),
-          label: const Text('Remove selected photo'),
-        ),
 
       const SizedBox(height: 28),
 
-      Text('Property video', style: AppTheme.editorial(fontSize: 24)),
-
+      Text('Virtual tour video', style: AppTheme.editorial(fontSize: 24)),
+      const SizedBox(height: 8),
+      const Text(
+        'MP4 only · Maximum 50 MB after compression · Maximum 5 minutes',
+        style: TextStyle(color: AppColors.sage, fontSize: 12, height: 1.5),
+      ),
       const SizedBox(height: 14),
 
-      Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.elevated,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
+      if (_preparedVideos.isEmpty)
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.elevated,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: const Column(
+            children: [
+              Icon(
+                Icons.video_library_outlined,
+                size: 48,
+                color: AppColors.gold,
+              ),
+              SizedBox(height: 12),
+              Text('Select a property walkthrough video'),
+            ],
+          ),
+        )
+      else
+        Column(
           children: [
-            const Icon(
-              Icons.video_library_outlined,
-              size: 48,
-              color: AppColors.gold,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _selectedVideo?.name ?? 'Select a property walkthrough video',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Maximum file size: 50 MB',
-              style: TextStyle(color: AppColors.sage, fontSize: 12),
-            ),
+            for (final video in _preparedVideos)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: PreparedVideoCard(
+                  video: video,
+                  onRemove: _saving || _uploadingMedia
+                      ? null
+                      : () => setState(
+                          () => _preparedVideos.remove(video),
+                        ),
+                  onEditCaption: _saving || _uploadingMedia
+                      ? null
+                      : () => _editMediaCaption(video.toPreparedMedia()),
+                  onPreview: () => _previewPreparedVideo(video),
+                ),
+              ),
           ],
         ),
-      ),
 
       const SizedBox(height: 16),
 
       PremiumButton(
-        label: _selectedVideo == null
+        label: _preparedVideos.isEmpty
             ? 'Choose video from gallery'
-            : 'Replace video',
+            : 'Add another video',
         icon: Icons.video_library_outlined,
         outlined: true,
-        onPressed: _saving || _pickingMedia || !_canManage
+        onPressed: _saving ||
+                _pickingMedia ||
+                _uploadingMedia ||
+                !_canManage ||
+                _preparedVideos.length >= MediaConfig.maximumVideos
             ? null
             : _pickGalleryVideo,
       ),
 
-      if (_selectedVideo != null)
-        TextButton.icon(
-          onPressed: _saving || _pickingMedia
-              ? null
-              : () {
-                  setState(() => _selectedVideo = null);
-                },
-          icon: const Icon(Icons.delete_outline),
-          label: const Text('Remove selected video'),
+      if (_pickingMedia) ...[
+        const SizedBox(height: 16),
+        LinearProgressIndicator(value: _videoProgress),
+        const SizedBox(height: 8),
+        Text(
+          '${_videoStage.label}...',
+          style: const TextStyle(color: AppColors.sage, fontSize: 12),
         ),
+        if (_videoWorkflow.isBusy)
+          TextButton.icon(
+            onPressed: _cancelVideoPreparation,
+            icon: const Icon(Icons.close),
+            label: const Text('Cancel compression'),
+          ),
+      ],
 
-      if (_pickingMedia)
-        const Padding(
-          padding: EdgeInsets.all(16),
-          child: LinearProgressIndicator(),
+      if (_uploadingMedia) ...[
+        const SizedBox(height: 16),
+        const LinearProgressIndicator(),
+        const SizedBox(height: 8),
+        Text(
+          _saveStatus.isEmpty ? 'Uploading media...' : _saveStatus,
+          style: const TextStyle(color: AppColors.sage, fontSize: 12),
         ),
+        TextButton.icon(
+          onPressed: () => _uploadCancellation?.cancel(),
+          icon: const Icon(Icons.close),
+          label: const Text('Cancel upload'),
+        ),
+      ],
+
+      for (final media in [
+        ..._preparedPhotos,
+        ..._preparedVideos.map((video) => video.toPreparedMedia()),
+      ])
+        if (_uploadProgress[media.id]?.isFailed == true)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '${media.fileName}: '
+              '${_uploadProgress[media.id]?.errorMessage ?? 'Upload failed.'}',
+              style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+            ),
+          ),
+
+      for (final media in [
+        ..._preparedPhotos,
+        ..._preparedVideos.map((video) => video.toPreparedMedia()),
+      ])
+        if (_uploadProgress[media.id]?.isFailed == true)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _saving || _uploadingMedia
+                  ? null
+                  : () => _retryMediaItem(media),
+              icon: const Icon(Icons.refresh),
+              label: Text('Retry ${media.fileName}'),
+            ),
+          ),
 
       const SizedBox(height: 20),
 
-      if (_selectedPhoto != null || _selectedVideo != null)
-        const Text(
-          'Photos upload after the draft is saved when the server is ready. '
-          'Video upload is not yet enabled. Unuploaded selections remain '
-          'in this form only.',
-          style: TextStyle(
-            color: AppColors.champagne,
-            fontSize: 12,
-            height: 1.6,
-          ),
+      const Text(
+        'The property draft is saved before media upload. If an upload '
+        'fails, the draft and prepared files are retained so you can retry '
+        'without creating another property.',
+        style: TextStyle(
+          color: AppColors.champagne,
+          fontSize: 12,
+          height: 1.6,
         ),
+      ),
 
       const SizedBox(height: 30),
       const Divider(),

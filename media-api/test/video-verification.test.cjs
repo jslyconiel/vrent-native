@@ -63,10 +63,10 @@ test('allows two videos per property', () => {
   );
 });
 
-test('maximum file size is 100 MiB', () => {
+test('maximum file size is 50 MiB', () => {
   assert.equal(
     VIDEO_POLICY.maximumFileBytes,
-    100 * 1024 * 1024
+    50 * 1024 * 1024
   );
 });
 

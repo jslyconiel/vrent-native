@@ -174,10 +174,14 @@ app.use(
 // HEALTH CHECK
 // ==========================================
 
-app.get('/health', (req, res) => {
+app.get('/health', async (req, res) => {
   const {
     UPLOAD_POLICY,
   } = require('./config/upload-policy.cjs');
+
+  const {
+    getStatus,
+  } = require('./services/free-tier-guard-service.cjs');
 
   const {
     getLocationVerificationConfig,
@@ -187,6 +191,8 @@ app.get('/health', (req, res) => {
 
   const locationConfig =
     getLocationVerificationConfig();
+
+  const freeTierGuard = await getStatus();
 
   res.json({
     success: true,
@@ -202,7 +208,18 @@ app.get('/health', (req, res) => {
 
     firebaseEmulators: useEmulators,
 
-    uploadEnabled: UPLOAD_POLICY.enabled,
+    uploadEnabled:
+      UPLOAD_POLICY.enabled &&
+      freeTierGuard.allowed,
+
+    uploadRequested:
+      UPLOAD_POLICY.requestedEnabled,
+
+    freeTierGuard: {
+      enabled: freeTierGuard.enabled,
+      allowed: freeTierGuard.allowed,
+      checked: freeTierGuard.checked,
+    },
 
     locationVerificationEnabled:
       locationConfig.verificationEnabled,

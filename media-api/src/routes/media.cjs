@@ -34,6 +34,13 @@ const {
   '../services/upload-authorization-service.cjs'
 );
 
+const {
+  assertUploadAllowed,
+  getStatus,
+} = require(
+  '../services/free-tier-guard-service.cjs'
+);
+
 const router = express.Router();
 
 // ==========================================
@@ -105,28 +112,36 @@ router.get(
 
   authenticate,
 
-  (req, res) => {
-    return res.json({
-      success: true,
+  async (req, res) => {
+    try {
+      const freeTierGuard = await getStatus();
 
-      uploadEnabled:
-        UPLOAD_POLICY.enabled,
+      return res.json({
+        success: true,
 
-      limits:
-        MEDIA_LIMITS,
+        uploadEnabled:
+          UPLOAD_POLICY.enabled,
 
-      maximumPropertyBytes:
-        MEDIA_CONFIG.maximumPropertyBytes,
+        freeTierGuard,
 
-      maximumPendingUploads:
-        MEDIA_CONFIG.maximumPendingUploads,
+        limits:
+          MEDIA_LIMITS,
 
-      uploadSessionSeconds:
-        MEDIA_CONFIG.uploadSessionSeconds,
+        maximumPropertyBytes:
+          MEDIA_CONFIG.maximumPropertyBytes,
 
-      uploadUrlSeconds:
-        UPLOAD_POLICY.urlSeconds,
-    });
+        maximumPendingUploads:
+          MEDIA_CONFIG.maximumPendingUploads,
+
+        uploadSessionSeconds:
+          MEDIA_CONFIG.uploadSessionSeconds,
+
+        uploadUrlSeconds:
+          UPLOAD_POLICY.urlSeconds,
+      });
+    } catch (error) {
+      return sendError(res, error);
+    }
   }
 );
 
@@ -292,6 +307,11 @@ router.post(
         fileName,
         caption,
       } = req.body || {};
+
+      await assertUploadAllowed({
+        mediaType,
+        fileSize: Number(fileSize) || 0,
+      });
 
       const session =
         await createUploadSession({

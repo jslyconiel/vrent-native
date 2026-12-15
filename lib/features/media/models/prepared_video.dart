@@ -1,5 +1,8 @@
 import 'dart:typed_data';
 
+import 'prepared_media.dart';
+import 'property_media.dart';
+
 class PreparedVideo {
   final String id;
   final String fileName;
@@ -11,6 +14,9 @@ class PreparedVideo {
   final String checksum;
   final String caption;
 
+  // Local path is retained only for on-device preview before upload.
+  final String? localPath;
+
   const PreparedVideo({
     required this.id,
     required this.fileName,
@@ -21,6 +27,7 @@ class PreparedVideo {
     required this.checksum,
     this.contentType = 'video/mp4',
     this.caption = '',
+    this.localPath,
   });
 
   int get fileSize => bytes.lengthInBytes;
@@ -56,6 +63,22 @@ class PreparedVideo {
       checksum: checksum,
       contentType: contentType,
       caption: caption ?? this.caption,
+      localPath: localPath,
+    );
+  }
+
+  PreparedMedia toPreparedMedia() {
+    return PreparedMedia(
+      id: id,
+      fileName: fileName,
+      type: PropertyMediaType.video,
+      contentType: contentType,
+      bytes: bytes,
+      originalFileSize: fileSize,
+      width: width,
+      height: height,
+      checksum: checksum,
+      caption: caption,
     );
   }
 }

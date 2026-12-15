@@ -49,6 +49,8 @@ class _OwnerVideoPreparationPanelState
   bool _busy = false;
   bool _uploading = false;
   String? _error;
+  VideoWorkflowStage _workflowStage = VideoWorkflowStage.selecting;
+  double _workflowProgress = 0;
 
   int _requestId = 0;
 
@@ -88,12 +90,32 @@ class _OwnerVideoPreparationPanelState
     setState(() {
       _busy = true;
       _error = null;
+      _workflowStage = VideoWorkflowStage.selecting;
+      _workflowProgress = 0;
     });
 
     try {
       final video = camera
-          ? await _workflow.recordFromCamera()
-          : await _workflow.selectFromGallery();
+          ? await _workflow.recordFromCamera(
+              onProgress: (stage, progress) {
+                if (mounted && requestId == _requestId) {
+                  setState(() {
+                    _workflowStage = stage;
+                    _workflowProgress = progress.clamp(0.0, 1.0);
+                  });
+                }
+              },
+            )
+          : await _workflow.selectFromGallery(
+              onProgress: (stage, progress) {
+                if (mounted && requestId == _requestId) {
+                  setState(() {
+                    _workflowStage = stage;
+                    _workflowProgress = progress.clamp(0.0, 1.0);
+                  });
+                }
+              },
+            );
 
       if (!mounted ||
           requestId != _requestId ||
@@ -573,7 +595,7 @@ class _OwnerVideoPreparationPanelState
           const SizedBox(height: 8),
 
           const Text(
-            'MP4 only · Maximum 100 MiB per video '
+            'MP4 only · Compressed maximum 50 MB per video '
             '· Maximum 5 minutes',
 
             style: TextStyle(color: _sage, fontSize: 11, height: 1.5),
@@ -687,27 +709,48 @@ class _OwnerVideoPreparationPanelState
         borderRadius: BorderRadius.circular(14),
       ),
 
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
-          LinearProgressIndicator(color: _gold, backgroundColor: _border),
-
-          SizedBox(height: 12),
-
-          Text(
-            'Preparing your video...',
-
-            style: TextStyle(color: _ivory, fontWeight: FontWeight.w600),
+          LinearProgressIndicator(
+            value: _workflowProgress,
+            color: _gold,
+            backgroundColor: _border,
           ),
 
-          SizedBox(height: 6),
+          const SizedBox(height: 12),
 
           Text(
-            'Checking file size, duration, resolution '
-            'and file integrity.',
+            '${_workflowStage.label}...',
+
+            style: const TextStyle(
+              color: _ivory,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+
+          const SizedBox(height: 6),
+
+          const Text(
+            'The video is compressed on your device before upload, '
+            'then verified by the secure media server.',
 
             style: TextStyle(color: _sage, fontSize: 12, height: 1.5),
+          ),
+
+          const SizedBox(height: 12),
+
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => _workflow.cancel(),
+              icon: const Icon(Icons.close, color: _danger, size: 18),
+              label: const Text(
+                'Cancel compression',
+                style: TextStyle(color: _danger),
+              ),
+            ),
           ),
         ],
       ),

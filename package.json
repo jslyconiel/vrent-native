@@ -5,6 +5,7 @@
     "test:payments": "firebase emulators:exec --only firestore --config config/firebase-tests/firebase.payments.test.json \"node --test --test-reporter=spec security-tests/payments/payments.test.cjs\"",
     "test:messaging": "firebase emulators:exec --only firestore --config config/firebase-tests/firebase.messaging.test.json \"node --test --test-reporter=spec security-tests/messaging/messaging.test.cjs\"",
     "test:notifications": "firebase emulators:exec --only firestore --config config/firebase-tests/firebase.notifications.test.json \"node --test --test-reporter=spec security-tests/notifications/notifications.test.cjs\"",
+    "test:property-creation": "firebase emulators:exec --only firestore --config config/firebase-tests/firebase.property-creation.test.json \"node --test --test-reporter=spec security-tests/property-creation.test.cjs\"",
     "test:media-api": "npm --prefix media-api test"
   },
   "devDependencies": {

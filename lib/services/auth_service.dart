@@ -88,6 +88,12 @@ class AuthService {
   }
 
   // Refresh verification status.
+  /// Reloads the authenticated user and refreshes the authentication token
+  /// without modifying protected verification fields.
+  /// - Firebase Auth emailVerified is the source for email verification state.
+  /// - Firestore isVerified is the administrator-controlled owner verification field.
+  /// - Only authorized administrators may change Firestore isVerified.
+  /// - Account suspension and RBAC remain enforced.
   Future<void> refreshUser() async {
     await _auth.currentUser?.reload();
     await _auth.currentUser?.getIdToken(true);

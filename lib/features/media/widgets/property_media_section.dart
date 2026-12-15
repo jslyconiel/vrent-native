@@ -88,33 +88,36 @@ class _PropertyMediaSectionState extends State<PropertyMediaSection> {
           items: snapshot.data ?? <PropertyMedia>[],
         );
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
 
-          children: [
-            _buildHeader(),
+            children: [
+              _buildHeader(),
 
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            PropertyMediaCategoryTabs(
-              collection: collection,
-              selected: _selected,
+              PropertyMediaCategoryTabs(
+                collection: collection,
+                selected: _selected,
 
-              onChanged: (category) {
-                setState(() {
-                  _selected = category;
-                });
-              },
-            ),
+                onChanged: (category) {
+                  setState(() {
+                    _selected = category;
+                  });
+                },
+              ),
 
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-            _buildCategoryHeading(collection),
+              _buildCategoryHeading(collection),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
 
-            _buildSelectedContent(collection),
-          ],
+              _buildSelectedContent(collection),
+            ],
+          ),
         );
       },
     );

@@ -18,6 +18,10 @@ Future<void> main() async {
 
   await FirebaseEnvironment.configure();
 
+  // App Check is initialized inside FirebaseEnvironment.configure(),
+  // but we ensure it's ready before running the app.
+  // Failures are handled inside the initialization and will not crash startup.
+
   runApp(const VRentApp());
 }
 

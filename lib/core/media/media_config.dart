@@ -24,7 +24,7 @@ class MediaConfig {
 
   static const int maximumImageBytes = 10 * 1024 * 1024;
 
-  static const int maximumVideoBytes = 100 * 1024 * 1024;
+  static const int maximumVideoBytes = 50 * 1024 * 1024;
 
   static const int maximumPanoramaBytes = 20 * 1024 * 1024;
 
@@ -48,7 +48,7 @@ class MediaConfig {
 
   static const List<String> imageExtensions = ['jpg', 'jpeg', 'png', 'webp'];
 
-  static const List<String> videoExtensions = ['mp4', 'webm'];
+  static const List<String> videoExtensions = ['mp4'];
 
   static const List<String> panoramaExtensions = ['jpg', 'jpeg', 'png', 'webp'];
 
@@ -58,7 +58,7 @@ class MediaConfig {
     'image/webp',
   ];
 
-  static const List<String> videoMimeTypes = ['video/mp4', 'video/webm'];
+  static const List<String> videoMimeTypes = ['video/mp4'];
 
   // ========================================
   // NETWORK CONFIGURATION

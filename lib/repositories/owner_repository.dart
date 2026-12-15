@@ -202,6 +202,20 @@ class OwnerRepository {
     required bool editing,
   }) async {
     final uid = _uid;
+    final authUser = _auth.currentUser;
+
+    if (authUser == null) {
+      throw StateError('Authentication is required.');
+    }
+
+    await authUser.reload();
+    await authUser.getIdToken(true);
+
+    if (!authUser.emailVerified) {
+      throw StateError(
+        'Verify your email address before saving properties.',
+      );
+    }
 
     if (room.ownerId != uid) {
       throw StateError('You cannot manage another owner\'s property.');
@@ -237,9 +251,17 @@ class OwnerRepository {
       );
     }
 
+    await _validateBranchParent(room: room, uid: uid);
+
     final data = _editableData(room);
 
-    final reference = await _rooms.add({
+    // Create the document reference first using doc().
+    final reference = _rooms.doc();
+
+    // Perform a single set() operation with all required fields.
+    // mainPropertyId is set directly: for normal properties use the generated ID,
+    // for branch properties use the parent property ID from the room model.
+    await reference.set({
       ...data,
 
       'ownerId': uid,
@@ -256,20 +278,60 @@ class OwnerRepository {
       'isPublished': false,
       'isRestricted': false,
 
+      // Main property ID:
+      // - For branch properties: the parent property ID (known before creation).
+      // - For normal properties: the generated document ID.
+      'mainPropertyId': room.isBranch ? room.mainPropertyId : reference.id,
+
+      // Timestamps.
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
-    if (!room.isBranch) {
-      await reference.update({
-        'mainPropertyId': reference.id,
-        'isBranch': false,
-        'branchNumber': 1,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+    final saved = await reference.get();
+
+    if (!saved.exists ||
+        saved.id != reference.id ||
+        saved.data()?['ownerId'] != uid) {
+      throw StateError(
+        'The property was not confirmed in Firestore after saving.',
+      );
     }
 
     return reference.id;
+  }
+
+  Future<void> _validateBranchParent({
+    required Room room,
+    required String uid,
+  }) async {
+    if (!room.isBranch) return;
+
+    final parentId = room.mainPropertyId.trim();
+
+    if (parentId.isEmpty || parentId.contains('/')) {
+      throw StateError('Select a valid main property for this branch.');
+    }
+
+    if (room.branchNumber < 2) {
+      throw StateError('Branch property number must be at least 2.');
+    }
+
+    final parent = await _rooms.doc(parentId).get();
+
+    if (!parent.exists) {
+      throw StateError('The selected main property does not exist.');
+    }
+
+    final data = parent.data();
+
+    if (data == null ||
+        data['ownerId'] != uid ||
+        data['isBranch'] == true) {
+      throw StateError(
+        'The selected main property must belong to you and cannot be a branch.',
+      );
+    }
   }
 
   // ==========================================

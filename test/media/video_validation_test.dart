@@ -50,7 +50,7 @@ void main() {
       expect(
         () => validator.validateFile(
           fileName: 'walkthrough.mp4',
-          fileSize: 100 * 1024 * 1024,
+          fileSize: 50 * 1024 * 1024,
         ),
         returnsNormally,
       );
@@ -60,7 +60,7 @@ void main() {
       expect(
         () => validator.validateFile(
           fileName: 'walkthrough.mp4',
-          fileSize: (100 * 1024 * 1024) + 1,
+          fileSize: (50 * 1024 * 1024) + 1,
         ),
         throwsA(isA<VideoValidationException>()),
       );

@@ -139,3 +139,25 @@ config/*.local.json
 *firebase-adminsdk*.json
 node_modules/
 media-functions/
+
+# Temporary analysis files
+/analysis.txt
+/analysis_full.txt
+/analysis_output.txt
+/nls.txt
+
+# Local credentials and sensitive files
+.env
+.env.*
+!.env.example
+*service-account*.json
+*firebase-adminsdk*.json
+*.jks
+*.keystore
+key.properties
+
+# Local build and emulator files
+emulator-data/
+build/
+.dart_tool/
+*.apk

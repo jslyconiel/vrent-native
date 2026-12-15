@@ -8,7 +8,7 @@ const MEDIA_LIMITS = Object.freeze({
 
   video: Object.freeze({
     maximumItems: 2,
-    maximumBytes: 100 * MB,
+    maximumBytes: 50 * MB,
   }),
 
   panorama: Object.freeze({

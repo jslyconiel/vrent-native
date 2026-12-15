@@ -69,7 +69,7 @@ class MediaUploadService {
     }
 
     final maximumBytes = media.isVideo
-        ? 100 * 1024 * 1024
+        ? 50 * 1024 * 1024
         : media.isPanorama
         ? 20 * 1024 * 1024
         : 10 * 1024 * 1024;
@@ -458,6 +458,19 @@ class MediaUploadService {
       return MediaBatchResult(items: states);
     } finally {
       _busy = false;
+    }
+  }
+
+  // ========================================
+  // CLEAN UP A FAILED RESERVATION
+  // ========================================
+
+  Future<void> cancelReservedSession(String sessionId) async {
+    try {
+      await _api.cancelUpload(sessionId);
+    } catch (_) {
+      // Expired or already-finalized sessions are handled by
+      // the backend cleanup worker.
     }
   }
 

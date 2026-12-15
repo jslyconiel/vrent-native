@@ -12,7 +12,7 @@ const VIDEO_POLICY = Object.freeze({
 
   maximumVideosPerProperty: 2,
 
-  maximumFileBytes: 100 * 1024 * 1024,
+  maximumFileBytes: 50 * 1024 * 1024,
 
   minimumDurationSeconds: 1,
   maximumDurationSeconds: 300,

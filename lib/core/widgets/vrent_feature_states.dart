@@ -78,8 +78,8 @@ abstract final class VRentFeatureStates {
   }
 
   static Widget notifications() {
-    return const VRentEmptyState(
-      icon: Icons.notifications_none_rounded,
+    return VRentEmptyState(
+      assetPath: 'assets/icons/bell_notifications.png',
       title: 'You are all caught up',
       message:
           'New notifications and important updates '

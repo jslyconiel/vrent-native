@@ -478,6 +478,9 @@ function validRoleAuditCreation(logId) {
         'latitude',
         'longitude',
         'isPublished',
+        'isBranch',
+        'branchNumber',
+        'mainPropertyId',
         'createdAt',
         'updatedAt',
         'isRestricted',
@@ -586,6 +589,12 @@ function validRoleAuditCreation(logId) {
       && data.longitude <= 180
 
       && data.isPublished is bool
+      && data.isBranch is bool
+      && data.branchNumber is int
+      && data.branchNumber >= 1
+      && data.branchNumber <= 10000
+      && data.mainPropertyId is string
+      && data.mainPropertyId.size() <= 150
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -1784,51 +1793,54 @@ function validPropertyCoordinates(data) {
 function activeLocationPolicyMatches(verification) {
   let policyPath =
     /databases/$(database)/documents/system_config/location_verification;
+  let policy = get(policyPath).data;
 
   return exists(policyPath)
 
-    && get(policyPath).data.enabled == true
+    && policy.enabled == true
 
-    && get(policyPath).data.city == 'Oroquieta City'
+    && policy.city == 'Oroquieta City'
 
-    && get(policyPath).data.boundaryVersion is string
+    && policy.boundaryVersion is string
 
-    && get(policyPath).data.boundaryVersion.size() > 0
+    && policy.boundaryVersion.size() > 0
 
-    && get(policyPath).data.barangayDirectoryVersion is string
+    && policy.barangayDirectoryVersion is string
 
-    && get(policyPath).data.barangayDirectoryVersion.size() > 0
+    && policy.barangayDirectoryVersion.size() > 0
 
     && verification.boundaryVersion
-      == get(policyPath).data.boundaryVersion
+      == policy.boundaryVersion
 
     && verification.barangayDirectoryVersion
-      == get(policyPath).data.barangayDirectoryVersion;
+      == policy.barangayDirectoryVersion;
 }
+
 
 function validPropertyLocationVerification(roomId, data) {
   let path =
     /databases/$(database)/documents/property_location_verifications/$(roomId);
+  let verification = get(path).data;
 
   return exists(path)
 
-    && get(path).data.status == 'verified'
+    && verification.status == 'verified'
 
-    && get(path).data.propertyId == roomId
+    && verification.propertyId == roomId
 
-    && get(path).data.ownerId == data.ownerId
+    && verification.ownerId == data.ownerId
 
-    && get(path).data.city == data.city
+    && verification.city == data.city
 
-    && get(path).data.barangay == data.barangay
+    && verification.barangay == data.barangay
 
-    && get(path).data.location == data.location
+    && verification.location == data.location
 
-    && get(path).data.latitude == data.latitude
+    && verification.latitude == data.latitude
 
-    && get(path).data.longitude == data.longitude
+    && verification.longitude == data.longitude
 
-    && activeLocationPolicyMatches(get(path).data)
+    && activeLocationPolicyMatches(verification)
 
     && !(data.latitude == 0 && data.longitude == 0);
 }
@@ -1843,6 +1855,40 @@ function validOroquietaPublication(roomId, data) {
       && validPropertyCoordinates(data)
 
       && validPropertyLocationVerification(roomId, data)
+    );
+}
+
+function validPropertyCreationRelationship(roomId, data) {
+  return data.isBranch == false
+
+    && data.branchNumber == 1
+
+    && data.mainPropertyId == roomId
+
+    || (
+      data.isBranch == true
+
+      && data.branchNumber >= 2
+
+      && data.mainPropertyId is string
+
+      && data.mainPropertyId.size() > 0
+
+      && exists(
+        /databases/$(database)/documents/rooms/$(data.mainPropertyId)
+      )
+
+      && get(
+        /databases/$(database)/documents/rooms/$(data.mainPropertyId)
+      ).data.ownerId == request.auth.uid
+
+      && get(
+        /databases/$(database)/documents/rooms/$(data.mainPropertyId)
+      ).data.isBranch == false
+
+      && get(
+        /databases/$(database)/documents/rooms/$(data.mainPropertyId)
+      ).data.get('isRestricted', false) == false
     );
 }
 
@@ -1892,6 +1938,8 @@ allow get, list: if activeUser()
     && validOroquietaAddress(request.resource.data)
 
     && validPropertyCoordinates(request.resource.data)
+
+    && validPropertyCreationRelationship(roomId, request.resource.data)
 
     && !request.resource.data.keys().hasAny([
       
@@ -1963,6 +2011,9 @@ allow get, list: if activeUser()
         'ownerName',
         'ownerVerified',
         'isRestricted',
+        'isBranch',
+        'branchNumber',
+        'mainPropertyId',
         'moderationReason',
         'moderatedBy',
         'moderatedAt',

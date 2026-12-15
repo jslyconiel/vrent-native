@@ -8,6 +8,7 @@ import '../../models/app_user.dart';
 import '../../models/room.dart';
 import '../../repositories/admin_repository.dart';
 import '../../services/property_moderation_actions.dart';
+import '../media/widgets/property_media_section.dart';
 import '../../shared/widgets/glass_panel.dart';
 import '../../shared/widgets/premium_button.dart';
 import '../../shared/widgets/premium_stat_card.dart';
@@ -623,6 +624,20 @@ class _AdminPropertiesScreenState extends State<AdminPropertiesScreen> {
                     room.description.isEmpty
                         ? 'No description provided.'
                         : room.description,
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Property media',
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  PropertyMediaSection(
+                    propertyId: room.id,
+                    fallbackImageUrl: room.imageUrl,
+                    galleryHeight: 220,
                   ),
                   if (room.isRestricted) ...[
                     const SizedBox(height: 20),

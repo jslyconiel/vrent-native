@@ -544,8 +544,6 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
 
                         _buildAddMedia(),
 
-                        _buildAddMedia(),
-
                         const SizedBox(height: 24),
 
                         _buildVideoManagement(collection),

@@ -10,7 +10,7 @@ class VideoValidationException implements Exception {
 }
 
 class VideoValidationService {
-  static const int maximumFileBytes = 100 * 1024 * 1024;
+  static const int maximumFileBytes = 50 * 1024 * 1024;
 
   static const int minimumDurationSeconds = 1;
   static const int maximumDurationSeconds = 300;
@@ -37,7 +37,7 @@ class VideoValidationService {
     }
 
     if (fileSize > maximumFileBytes) {
-      throw const VideoValidationException('Video must not exceed 100 MB.');
+      throw const VideoValidationException('Video must not exceed 50 MB.');
     }
   }
 

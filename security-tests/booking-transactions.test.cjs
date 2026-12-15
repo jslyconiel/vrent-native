@@ -138,6 +138,9 @@ function property() {
     latitude: 0,
     longitude: 0,
     isPublished: true,
+    isBranch: false,
+    branchNumber: 1,
+    mainPropertyId: ROOM,
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
   };
@@ -475,6 +478,23 @@ async function expectLock(
 // ==========================================
 // TEST 01: VALID APPLICATION
 // ==========================================
+
+test('Verified owner can create property draft', async () => {
+  const db = database(OWNER);
+
+  await assertSucceeds(
+    setDoc(
+      doc(db, 'rooms', 'test-draft-room'),
+      {
+        ...property(),
+        isPublished: false,
+        isRestricted: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }
+    )
+  );
+});
 
 test('Valid booking creates application and lock', async () => {
   await assertSucceeds(

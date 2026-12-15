@@ -11,10 +11,9 @@ const MEDIA_TYPES = {
   },
 
   video: {
-    maximumBytes: 100 * MB,
+    maximumBytes: 50 * MB,
     mimeTypes: {
       'video/mp4': 'mp4',
-      'video/webm': 'webm',
     },
   },
 
