@@ -278,6 +278,16 @@ test('publication requires location verification and is rejected as incomplete',
 
   await assertSucceeds(setDoc(propertyRef, draftProperty(propertyRef.id)));
 
+  await env.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    await setDoc(doc(adminDb, 'system_config', 'location_verification'), {
+      enabled: true,
+      city: 'Oroquieta City',
+      boundaryVersion: 'test-boundary-v1',
+      barangayDirectoryVersion: 'test-barangay-v1',
+    });
+  });
+
   await assertFails(updateDoc(propertyRef, {
     isPublished: true,
     updatedAt: serverTimestamp(),
