@@ -44,6 +44,8 @@ import '../../shared/widgets/premium_button.dart';
 import '../../shared/widgets/glass_panel.dart';
 import '../../shared/widgets/premium_loading.dart';
 
+enum _SaveIntent { manageMedia, finishListing }
+
 class PropertyFormScreen extends StatefulWidget {
   final AppUser user;
   final Room? room;
@@ -674,7 +676,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     });
   }
 
-  Future<void> _save() async {
+  Future<void> _save({_SaveIntent intent = _SaveIntent.manageMedia}) async {
     if (_pickingMedia || _uploadingMedia || _saving) return;
 
     if (!_canManage) {
@@ -771,6 +773,11 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       final mediaComplete = await _uploadPendingMedia();
 
       if (!mounted || !mediaComplete) return;
+
+      if (intent == _SaveIntent.finishListing) {
+        Navigator.of(context).pop(true);
+        return;
+      }
 
       // Stay on the listing route. The secure media manager requires a
       // persisted property ID; do not create another property to add media.
@@ -2513,6 +2520,133 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     );
   }
 
+  Widget _buildPrimaryAction() {
+    final busy = _saving || _pickingMedia || _uploadingMedia;
+
+    if (_step < 4) {
+      return PremiumButton(
+        label: 'Continue',
+        icon: Icons.arrow_forward_rounded,
+        onPressed: busy
+            ? null
+            : () {
+                if (!_canManage) {
+                  _message('Your owner account must be verified and active.');
+                  return;
+                }
+                _next();
+              },
+      );
+    }
+
+    final label = _saving && _saveStatus.isNotEmpty
+        ? _saveStatus
+        : (_editing || _savedDraftId != null
+              ? 'Save & manage media'
+              : 'Save draft & manage media');
+
+    return Row(
+      children: [
+        Expanded(
+          child: PremiumButton(
+            label: label,
+            icon: Icons.save_outlined,
+            loading: _saving,
+            onPressed: busy
+                ? null
+                : () {
+                    if (!_canManage) {
+                      _message(
+                        'Your owner account must be verified and active.',
+                      );
+                      return;
+                    }
+                    _save();
+                  },
+          ),
+        ),
+        const SizedBox(width: 8),
+        PopupMenuButton<_SaveIntent>(
+          enabled: !busy,
+          tooltip: 'More save options',
+          color: AppColors.elevated,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          onSelected: (intent) {
+            if (!_canManage) {
+              _message('Your owner account must be verified and active.');
+              return;
+            }
+            _save(intent: intent);
+          },
+          itemBuilder: (context) => [
+            _saveMenuItem(
+              intent: _SaveIntent.manageMedia,
+              icon: Icons.photo_library_outlined,
+              title: 'Save & manage media',
+              subtitle: 'Continue adding photos, panoramas and tours',
+            ),
+            _saveMenuItem(
+              intent: _SaveIntent.finishListing,
+              icon: Icons.check_circle_outline,
+              title: 'Save & finish listing',
+              subtitle: 'Return to property management',
+            ),
+          ],
+          child: Container(
+            height: 56,
+            width: 52,
+            decoration: BoxDecoration(
+              color: AppColors.elevated,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.gold),
+            ),
+            child: const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: AppColors.gold,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  PopupMenuItem<_SaveIntent> _saveMenuItem({
+    required _SaveIntent intent,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return PopupMenuItem<_SaveIntent>(
+      value: intent,
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.gold, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: AppColors.sage, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _bottomActions() {
     return Material(
       color: AppColors.surface,
@@ -2543,33 +2677,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
                     const SizedBox(width: 12),
                   ],
 
-                  Expanded(
-                    flex: 2,
-                    child: PremiumButton(
-                      label: _step == 4
-                          ? (_saving && _saveStatus.isNotEmpty
-                                ? _saveStatus
-                                : (_editing || _savedDraftId != null
-                                      ? 'Save & manage media'
-                                      : 'Save draft & manage media'))
-                          : 'Continue',
-                      icon: _step == 4
-                          ? Icons.save_outlined
-                          : Icons.arrow_forward_rounded,
-                      loading: _saving,
-                      onPressed: _saving || _pickingMedia || _uploadingMedia
-                          ? null
-                          : () {
-                              if (!_canManage) {
-                                _message(
-                                  'Your owner account must be verified and active.',
-                                );
-                                return;
-                              }
-                              _next();
-                            },
-                    ),
-                  ),
+                  Expanded(flex: 2, child: _buildPrimaryAction()),
                 ],
               ),
             ),
