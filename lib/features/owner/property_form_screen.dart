@@ -219,7 +219,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   late final TextEditingController _imageUrl;
   late final TextEditingController _videoUrl;
   late final TextEditingController _availableFrom;
-  late final TextEditingController _minimumStay;
+  late int _minimumStayMonths;
 
   late String _type;
   late String _gender;
@@ -244,6 +244,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   ];
 
   static const _genderOptions = ['Mixed', 'Male Only', 'Female Only'];
+
+  static const _minimumStayOptions = [1, 2, 3, 4, 6, 9, 12];
 
   static const _utilityOptions = [
     'Included',
@@ -360,9 +362,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
     _availableFrom = TextEditingController(text: room?.availableFrom ?? '');
 
-    _minimumStay = TextEditingController(
-      text: room?.minimumStayMonths.toString() ?? '1',
-    );
+    _minimumStayMonths = room?.minimumStayMonths ?? 1;
 
     _type = _types.contains(room?.type) ? room!.type : 'Private Room';
 
@@ -435,7 +435,6 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       _imageUrl,
       _videoUrl,
       _availableFrom,
-      _minimumStay,
     ]) {
       controller.dispose();
     }
@@ -740,7 +739,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         slotsAvailable: available,
         totalSlots: total,
         availableFrom: _availableFrom.text.trim(),
-        minimumStayMonths: int.parse(_minimumStay.text.trim()),
+        minimumStayMonths: _minimumStayMonths,
         ownerId: widget.user.uid,
         ownerName: widget.user.fullName,
         ownerVerified: widget.user.isVerified,
@@ -1310,6 +1309,36 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     );
   }
 
+  Widget _minimumStayDropdown() {
+    final options = {..._minimumStayOptions, _minimumStayMonths}.toList()
+      ..sort();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: DropdownButtonFormField<int>(
+        initialValue: _minimumStayMonths,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Minimum stay',
+          prefixIcon: Icon(Icons.calendar_month_outlined),
+        ),
+        items: options.map((months) {
+          return DropdownMenuItem<int>(
+            value: months,
+            child: Text(months == 1 ? '1 month' : '$months months'),
+          );
+        }).toList(),
+        onChanged: _saving
+            ? null
+            : (value) {
+                if (value != null) {
+                  setState(() => _minimumStayMonths = value);
+                }
+              },
+      ),
+    );
+  }
+
   List<Widget> _propertyInformation() {
     return [
       _field(
@@ -1754,13 +1783,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
       const SizedBox(height: 20),
 
-      _field(
-        _minimumStay,
-        'Minimum stay (months)',
-        icon: Icons.calendar_month_outlined,
-        keyboardType: TextInputType.number,
-        validator: (value) => _integer(value, minimum: 1, maximum: 120),
-      ),
+      _minimumStayDropdown(),
 
       TextFormField(
         controller: _availableFrom,

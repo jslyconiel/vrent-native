@@ -4,7 +4,9 @@ import 'package:video_compress/video_compress.dart';
 class LocalVideoCompressionException implements Exception {
   final String message;
 
-  const LocalVideoCompressionException(this.message);
+  final bool cancelled;
+
+  const LocalVideoCompressionException(this.message, {this.cancelled = false});
 
   @override
   String toString() => message;
@@ -109,6 +111,7 @@ class LocalVideoCompressionService {
     if (result.isCancel == true) {
       throw const LocalVideoCompressionException(
         'Video compression was cancelled.',
+        cancelled: true,
       );
     }
 

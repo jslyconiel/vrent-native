@@ -107,32 +107,70 @@ void main() {
     expect(result.aspectRatio, 2);
   });
 
-  test('Rejects incorrect panorama ratio', () async {
-    await expectLater(
-      service.prepareImage(
-        bytes: createImage(width: 2048, height: 1536),
+  test('Accepts panorama close to 2:1 aspect ratio', () async {
+    final result = await service.prepareImage(
+      bytes: createImage(width: 2048, height: 1080),
 
-        fileName: 'invalid-tour.png',
+      fileName: 'wide-tour.png',
 
-        panorama: true,
-      ),
-
-      throwsA(isA<MediaProcessingException>()),
+      panorama: true,
     );
+
+    expect(result.isPanorama, isTrue);
+
+    expect(result.width, 2048);
+
+    expect(result.height, 1024);
+
+    expect(result.aspectRatio, 2);
   });
 
-  test('Rejects low resolution panorama', () async {
-    await expectLater(
-      service.prepareImage(
-        bytes: createImage(width: 1024, height: 512),
+  test('Crops panoramas to a 2:1 aspect ratio', () async {
+    final result = await service.prepareImage(
+      bytes: createImage(width: 2048, height: 1536),
 
-        fileName: 'small-tour.png',
+      fileName: 'tall-tour.png',
 
-        panorama: true,
-      ),
-
-      throwsA(isA<MediaProcessingException>()),
+      panorama: true,
     );
+
+    expect(result.width, 2048);
+
+    expect(result.height, 1024);
+
+    expect(result.aspectRatio, 2);
+  });
+
+  test('Crops wide panoramas before upscaling', () async {
+    final result = await service.prepareImage(
+      bytes: createImage(width: 3000, height: 1000),
+
+      fileName: 'wide-tour.png',
+
+      panorama: true,
+    );
+
+    expect(result.width, 2048);
+
+    expect(result.height, 1024);
+
+    expect(result.aspectRatio, 2);
+  });
+
+  test('Upscales low resolution panoramas to the minimum size', () async {
+    final result = await service.prepareImage(
+      bytes: createImage(width: 1024, height: 512),
+
+      fileName: 'small-tour.png',
+
+      panorama: true,
+    );
+
+    expect(result.width, 2048);
+
+    expect(result.height, 1024);
+
+    expect(result.aspectRatio, 2);
   });
 
   test('Sanitizes photograph filename', () async {

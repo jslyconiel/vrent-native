@@ -216,6 +216,16 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
         _config = config;
         _quota = quota;
       });
+    } on MediaApiException catch (error) {
+      if (!mounted || request != _quotaRequest) {
+        return;
+      }
+
+      setState(() {
+        _quotaError = error.code == 'API_NOT_CONFIGURED'
+            ? 'Media uploads are not configured for this build.'
+            : error.message;
+      });
     } catch (_) {
       if (!mounted || request != _quotaRequest) {
         return;

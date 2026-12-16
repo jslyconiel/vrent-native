@@ -145,21 +145,24 @@ Map<String, dynamic> _processImage(Map<String, dynamic> input) {
   }
 
   // ========================================
-  // PANORAMA VALIDATION
+  // PANORAMA PREPARATION
   // ========================================
 
   if (panorama) {
-    final ratio = image.width / image.height;
+    // Equirectangular panoramas use a 2:1 ratio. Centre-crop other images
+    // instead of rejecting them, then upscale when they are too small for
+    // the minimum resolution enforced by the media API.
+    image = _cropToPanoramaRatio(image);
 
-    if (ratio < 1.95 || ratio > 2.05) {
-      throw const MediaProcessingException(
-        '360-degree panoramas must have a 2:1 aspect ratio.',
-      );
-    }
+    if (image.width < 2048) {
+      image = img.copyResize(
+        image,
 
-    if (image.width < 2048 || image.height < 1024) {
-      throw const MediaProcessingException(
-        'Panoramas must be at least 2048 x 1024.',
+        width: 2048,
+
+        height: 1024,
+
+        interpolation: img.Interpolation.cubic,
       );
     }
   }
@@ -230,4 +233,38 @@ Map<String, dynamic> _processImage(Map<String, dynamic> input) {
   }
 
   return {'bytes': output, 'width': image.width, 'height': image.height};
+}
+
+// ==========================================
+// PANORAMA CROPPING
+// ==========================================
+
+img.Image _cropToPanoramaRatio(img.Image image) {
+  if (image.width == image.height * 2) {
+    return image;
+  }
+
+  var width = image.width;
+
+  var height = image.height;
+
+  if (width > height * 2) {
+    width = height * 2;
+  } else {
+    height = width ~/ 2;
+
+    width = height * 2;
+  }
+
+  return img.copyCrop(
+    image,
+
+    x: (image.width - width) ~/ 2,
+
+    y: (image.height - height) ~/ 2,
+
+    width: width,
+
+    height: height,
+  );
 }

@@ -119,7 +119,19 @@ class OwnerVideoWorkflowService {
           },
         );
       } on LocalVideoCompressionException catch (error) {
-        throw VideoValidationException(error.message);
+        if (error.cancelled) {
+          throw VideoValidationException(error.message);
+        }
+
+        // Compression is optional when the source is already a valid MP4
+        // within the upload limit. Keep it instead of rejecting the video.
+        final sourceBytes = await file.length();
+
+        if (sourceBytes > LocalVideoCompressionService.maximumCompressedBytes) {
+          throw VideoValidationException(error.message);
+        }
+
+        compressed = file;
       }
 
       onProgress?.call(VideoWorkflowStage.finalizing, 0.9);

@@ -312,9 +312,9 @@ class OwnerPanoramaPanel extends StatelessWidget {
 
           _requirement('Equirectangular 360° image'),
 
-          _requirement('Approximately 2:1 aspect ratio'),
+          _requirement('Automatically cropped to a 2:1 aspect ratio'),
 
-          _requirement('Minimum resolution: 2048 × 1024'),
+          _requirement('Smaller images are upscaled to 2048 × 1024'),
 
           _requirement('Recommended: 4096 × 2048'),
 
