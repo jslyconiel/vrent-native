@@ -144,7 +144,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
     if (saved == true) {
       _message(
         room == null
-            ? 'Property draft created successfully.'
+            ? 'Property saved successfully.'
             : 'Property updated successfully.',
       );
     }

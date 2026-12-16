@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../models/app_user.dart';
 import '../../../models/room.dart';
+import '../../../repositories/owner_repository.dart';
+import '../../maps/services/location_verification_api.dart';
 
 import '../models/media_api_models.dart';
 import '../models/media_api_exception.dart';
@@ -55,8 +57,10 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   bool _videoPrepared = false;
   bool _acting = false;
   bool _finishing = false;
+  bool _publishing = false;
 
-  bool get _busy => _uploading || _picking || _videoBusy || _acting;
+  bool get _busy =>
+      _uploading || _picking || _videoBusy || _acting || _publishing;
   Widget _buildVideoManagement(PropertyMediaCollection collection) {
     final existingVideoCount = collection.videos
         .where(
@@ -115,6 +119,10 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   final _picker = MediaPickerService();
 
   final _uploader = MediaUploadService();
+
+  final _ownerRepository = OwnerRepository();
+
+  final _locationApi = LocationVerificationApi();
 
   final _searchController = TextEditingController();
 
@@ -181,6 +189,8 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
     _searchController.dispose();
 
     _api.dispose();
+
+    _locationApi.dispose();
 
     if (!_uploading) {
       _uploader.dispose();
@@ -501,7 +511,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
             if (_listingFlow)
               TextButton(
                 onPressed: widget.onFinishListing,
-                child: const Text('Finish listing'),
+                child: const Text('Close'),
               ),
           ],
         ),
@@ -515,16 +525,16 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
     }
 
     return PopScope(
-      canPop: !_busy && (!_listingFlow || _finishing),
+      canPop: !_busy || _finishing,
       child: Scaffold(
         backgroundColor: _midnight,
         appBar: AppBar(
           backgroundColor: _midnight,
           foregroundColor: _ivory,
           elevation: 0,
-          automaticallyImplyLeading: !_listingFlow && !_busy,
+          automaticallyImplyLeading: !_busy,
           title: Text(
-            _listingFlow ? 'Step 5 · Property media' : 'Property media',
+            _listingFlow ? 'Final step · Property media' : 'Property media',
           ),
           actions: [
             IconButton(
@@ -539,15 +549,51 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: FilledButton.icon(
-                    onPressed: _busy || _finishing ? null : _finishListing,
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: const Text('Finish listing'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _gold,
-                      foregroundColor: _midnight,
-                      minimumSize: const Size.fromHeight(48),
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _busy || _finishing
+                            ? null
+                            : (widget.room.isPublished
+                                  ? _finishListing
+                                  : _publishListing),
+                        icon: _publishing
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: _midnight,
+                                ),
+                              )
+                            : Icon(
+                                widget.room.isPublished
+                                    ? Icons.check_circle_outline
+                                    : Icons.public_rounded,
+                              ),
+                        label: Text(
+                          _publishing
+                              ? 'Publishing...'
+                              : widget.room.isPublished
+                              ? 'Save & close'
+                              : 'Save & publish',
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _gold,
+                          foregroundColor: _midnight,
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                      ),
+                      if (!widget.room.isPublished) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Your listing stays a draft until you publish.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: _sage, fontSize: 11),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               )
@@ -686,7 +732,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Finish without uploading selected files?'),
+          title: const Text('Close without uploading selected files?'),
           content: const Text(
             'Your property and completed uploads are saved. '
             'Unuploaded selections will be discarded.',
@@ -698,7 +744,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Finish listing'),
+              child: const Text('Close'),
             ),
           ],
         ),
@@ -710,6 +756,117 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
     widget.onFinishListing?.call();
   }
 
+  Future<void> _publishListing() async {
+    if (_busy || _finishing) return;
+
+    if (_prepared.isNotEmpty || _videoPrepared) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _forest,
+          title: const Text(
+            'Publish without uploading selected files?',
+            style: TextStyle(color: _ivory),
+          ),
+          content: const Text(
+            'Your property details are saved. Unuploaded selections will '
+            'not be included in the published listing.',
+            style: TextStyle(color: _sage),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Keep editing'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text(
+                'Publish anyway',
+                style: TextStyle(color: _gold),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || proceed != true || _busy) return;
+    }
+
+    setState(() => _publishing = true);
+
+    try {
+      final verification = await _locationApi.getStatus(_propertyId);
+
+      if (!mounted) return;
+
+      if (!verification.verificationEnabled) {
+        _notify(
+          'Location verification is currently unavailable. '
+          'The listing remains a draft.',
+        );
+        return;
+      }
+
+      if (!verification.isVerified) {
+        _notify('Verify your property location before publishing.');
+        return;
+      }
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _forest,
+          title: const Text(
+            'Save & publish listing?',
+            style: TextStyle(color: _ivory),
+          ),
+          content: Text(
+            '"${widget.room.title}" will become visible to renters.',
+            style: const TextStyle(color: _sage),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text(
+                'Save & publish',
+                style: TextStyle(color: _gold),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || confirmed != true) return;
+
+      await _ownerRepository.setPublished(_propertyId, true);
+
+      if (!mounted) return;
+
+      _notify('Listing published.');
+      setState(() {
+        _publishing = false;
+        _finishing = true;
+      });
+      widget.onFinishListing?.call();
+    } on LocationVerificationException catch (error) {
+      if (mounted) _notify(error.message);
+    } on StateError catch (error) {
+      if (mounted) _notify(error.message);
+    } catch (_) {
+      if (mounted) {
+        _notify('Unable to publish the listing. Please try again.');
+      }
+    } finally {
+      if (mounted && !_finishing) {
+        setState(() => _publishing = false);
+      }
+    }
+  }
+
   Widget _buildHeader() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -719,7 +876,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
             icon: Icons.check_circle_outline,
             message:
                 'Listing details saved. Add or manage media below, '
-                'then select Finish listing. This does not change publication status.',
+                'then select Save & publish when the listing is ready.',
           ),
           const SizedBox(height: 20),
         ],
