@@ -120,10 +120,7 @@ class LocalVideoCompressionService {
       );
     }
 
-    final baseName = source.name.replaceFirst(
-      RegExp(r'\.[^.]+$'),
-      '',
-    );
+    final baseName = source.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
 
     return XFile(
       path,

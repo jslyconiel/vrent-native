@@ -8,6 +8,11 @@ const {
 function freeReport(overrides = {}) {
   return {
     plan: 'Free',
+    credits: {
+      usage: 100,
+      limit: 22500,
+      used_percent: 1,
+    },
     storage: {
       usage: 1024 * 1024 * 1024,
       limit: 25 * 1024 * 1024 * 1024,

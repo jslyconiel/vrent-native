@@ -18,7 +18,8 @@ class VRentEmptyState extends StatelessWidget {
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
-  final String? assetPath; // Asset path like 'assets/icons/bell_notifications.png'
+  final String?
+  assetPath; // Asset path like 'assets/icons/bell_notifications.png'
 
   @override
   Widget build(BuildContext context) {

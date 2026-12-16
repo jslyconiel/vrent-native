@@ -8,12 +8,7 @@ import 'video_metadata_service.dart';
 import 'video_preparation_service.dart';
 import 'video_validation_service.dart';
 
-enum VideoWorkflowStage {
-  selecting,
-  inspecting,
-  compressing,
-  finalizing,
-}
+enum VideoWorkflowStage { selecting, inspecting, compressing, finalizing }
 
 extension VideoWorkflowStageLabel on VideoWorkflowStage {
   String get label {
@@ -52,9 +47,9 @@ class OwnerVideoWorkflowService {
     VideoPreparationService? preparation,
     LocalVideoCompressionService? compression,
   }) : _picker = picker ?? VideoPickerService(),
-        _metadata = metadata ?? VideoMetadataService(),
-        _preparation = preparation ?? VideoPreparationService(),
-        _compression = compression ?? LocalVideoCompressionService();
+       _metadata = metadata ?? VideoMetadataService(),
+       _preparation = preparation ?? VideoPreparationService(),
+       _compression = compression ?? LocalVideoCompressionService();
 
   bool get isBusy => _busy;
 

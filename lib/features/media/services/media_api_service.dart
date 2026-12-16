@@ -495,8 +495,7 @@ class MediaApiService {
       body: const {},
     );
 
-    return response['success'] == true &&
-        response['cancelled'] == true;
+    return response['success'] == true && response['cancelled'] == true;
   }
 
   // ========================================

@@ -121,10 +121,7 @@ class StorageUploadService {
     }
   }
 
-  String _fileName({
-    required String publicId,
-    required String contentType,
-  }) {
+  String _fileName({required String publicId, required String contentType}) {
     final lastSegment = publicId.split('/').last;
 
     if (lastSegment.contains('.')) return lastSegment;

@@ -4,6 +4,7 @@ import '../../../models/app_user.dart';
 import '../../../models/room.dart';
 
 import '../models/media_api_models.dart';
+import '../models/media_api_exception.dart';
 import '../models/media_batch_result.dart';
 import '../models/prepared_media.dart';
 import '../models/property_media.dart';
@@ -22,18 +23,40 @@ import '../widgets/property_media_statistics.dart';
 import '../widgets/property_media_status_badge.dart';
 import '../widgets/owner_video_preparation_panel.dart';
 import '../widgets/owner_panorama_panel.dart';
+import '../widgets/secure_media_image.dart';
+import 'fullscreen_photo_viewer.dart';
+import 'fullscreen_video_screen.dart';
+import 'fullscreen_panorama_screen.dart';
 
 class OwnerMediaScreen extends StatefulWidget {
   final AppUser user;
   final Room room;
 
-  const OwnerMediaScreen({super.key, required this.user, required this.room});
+  // Only the listing form supplies the ID returned by saveProperty.
+  final String? savedPropertyId;
+  final VoidCallback? onFinishListing;
+
+  const OwnerMediaScreen({
+    super.key,
+    required this.user,
+    required this.room,
+    this.savedPropertyId,
+    this.onFinishListing,
+  });
 
   @override
   State<OwnerMediaScreen> createState() => _OwnerMediaScreenState();
 }
 
 class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
+  String get _propertyId => widget.savedPropertyId ?? widget.room.id;
+  bool get _listingFlow => widget.onFinishListing != null;
+  bool _videoBusy = false;
+  bool _videoPrepared = false;
+  bool _acting = false;
+  bool _finishing = false;
+
+  bool get _busy => _uploading || _picking || _videoBusy || _acting;
   Widget _buildVideoManagement(PropertyMediaCollection collection) {
     final existingVideoCount = collection.videos
         .where(
@@ -46,11 +69,24 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
         .length;
 
     return OwnerVideoPreparationPanel(
-      key: ValueKey('owner-video-${widget.user.uid}-${widget.room.id}'),
-      propertyId: widget.room.id,
+      key: ValueKey('owner-video-${widget.user.uid}-$_propertyId'),
+      propertyId: _propertyId,
       existingVideoCount: existingVideoCount,
       maximumVideos: 2,
-      enabled: _canPrepare && !_uploading && !_picking,
+      enabled: _canPrepare,
+      interactionLocked: _uploading || _picking || _acting,
+      uploadEnabled: _config?.uploadEnabled == true,
+      onStateChanged: (busy, prepared) {
+        if (!mounted || (_videoBusy == busy && _videoPrepared == prepared)) {
+          return;
+        }
+        final completedOperation = _videoBusy && !busy;
+        setState(() {
+          _videoBusy = busy;
+          _videoPrepared = prepared;
+        });
+        if (completedOperation) _loadQuota();
+      },
     );
   }
 
@@ -109,7 +145,9 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   bool get _canAccess =>
       widget.user.role == UserRole.owner &&
       !widget.user.isSuspended &&
-      widget.room.ownerId == widget.user.uid;
+      widget.room.ownerId == widget.user.uid &&
+      _propertyId.isNotEmpty &&
+      (widget.room.id.isEmpty || widget.room.id == _propertyId);
 
   bool get _canPrepare =>
       _canAccess && widget.user.isVerified && !widget.room.isRestricted;
@@ -120,8 +158,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
       _integrationReady &&
       _canPrepare &&
       _config?.uploadEnabled == true &&
-      !_uploading &&
-      !_picking &&
+      !_busy &&
       _prepared.isNotEmpty;
 
   @override
@@ -129,7 +166,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
     super.initState();
 
     _mediaStream = _canAccess
-        ? _repository.watchOwnerMedia(widget.room.id)
+        ? _repository.watchOwnerMedia(_propertyId)
         : Stream.value(const <PropertyMedia>[]);
 
     if (_canAccess) {
@@ -169,7 +206,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
     try {
       final config = await _api.getConfig();
 
-      final quota = await _api.getPropertyQuota(widget.room.id);
+      final quota = await _api.getPropertyQuota(_propertyId);
 
       if (!mounted || request != _quotaRequest) {
         return;
@@ -215,7 +252,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   // ========================================
 
   Future<void> _pickMedia({bool panorama = false, bool camera = false}) async {
-    if (!_canPrepare || _picking || _uploading) {
+    if (!_canPrepare || _busy) {
       return;
     }
 
@@ -307,7 +344,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   // ========================================
 
   Future<void> _editCaption(PreparedMedia media) async {
-    if (_uploading || _picking) return;
+    if (_busy) return;
 
     var caption = media.caption;
 
@@ -353,7 +390,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   }
 
   void _removePrepared(String id) {
-    if (_uploading || _picking) return;
+    if (_busy) return;
 
     setState(() {
       _prepared.removeWhere((item) => item.id == id);
@@ -379,7 +416,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
 
     try {
       final result = await _uploader.uploadBatch(
-        propertyId: widget.room.id,
+        propertyId: _propertyId,
         items: items,
         cancellation: cancellation,
         onProgress: (progress) {
@@ -450,6 +487,13 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
           backgroundColor: _midnight,
           foregroundColor: _ivory,
           title: const Text('Property media'),
+          actions: [
+            if (_listingFlow)
+              TextButton(
+                onPressed: widget.onFinishListing,
+                child: const Text('Finish listing'),
+              ),
+          ],
         ),
         body: const Center(
           child: Text(
@@ -461,22 +505,43 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
     }
 
     return PopScope(
-      canPop: !_uploading,
+      canPop: !_busy && (!_listingFlow || _finishing),
       child: Scaffold(
         backgroundColor: _midnight,
         appBar: AppBar(
           backgroundColor: _midnight,
           foregroundColor: _ivory,
           elevation: 0,
-          title: const Text('Property media'),
+          automaticallyImplyLeading: !_listingFlow && !_busy,
+          title: Text(
+            _listingFlow ? 'Step 5 · Property media' : 'Property media',
+          ),
           actions: [
             IconButton(
               tooltip: 'Refresh storage information',
-              onPressed: _loadingQuota ? null : _loadQuota,
+              onPressed: _loadingQuota || _busy ? null : _loadQuota,
               icon: const Icon(Icons.refresh, color: _gold),
             ),
           ],
         ),
+        bottomNavigationBar: _listingFlow
+            ? SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: FilledButton.icon(
+                    onPressed: _busy || _finishing ? null : _finishListing,
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: const Text('Finish listing'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _gold,
+                      foregroundColor: _midnight,
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
+                ),
+              )
+            : null,
         body: SafeArea(
           child: StreamBuilder<List<PropertyMedia>>(
             stream: _mediaStream,
@@ -551,10 +616,10 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                         const SizedBox(height: 24),
 
                         OwnerPanoramaPanel(
-                          key: ValueKey('owner-panorama-${widget.room.id}'),
+                          key: ValueKey('owner-panorama-$_propertyId'),
                           panoramas: collection.panoramas,
                           maximumPanoramas: 8,
-                          enabled: _canPrepare && !_uploading && !_picking,
+                          enabled: _canPrepare && !_busy,
                           onAddPanorama: _prepared.length < 5
                               ? () => _pickMedia(panorama: true)
                               : null,
@@ -605,10 +670,49 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   // PREMIUM HEADER
   // ========================================
 
+  Future<void> _finishListing() async {
+    if (_busy || _finishing) return;
+    if (_prepared.isNotEmpty || _videoPrepared) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Finish without uploading selected files?'),
+          content: const Text(
+            'Your property and completed uploads are saved. '
+            'Unuploaded selections will be discarded.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Continue editing'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Finish listing'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true || _busy) return;
+    }
+    if (!mounted) return;
+    setState(() => _finishing = true);
+    widget.onFinishListing?.call();
+  }
+
   Widget _buildHeader() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_listingFlow) ...[
+          _buildNotice(
+            icon: Icons.check_circle_outline,
+            message:
+                'Listing details saved. Add or manage media below, '
+                'then select Finish listing. This does not change publication status.',
+          ),
+          const SizedBox(height: 20),
+        ],
         const Text(
           'VRENT • PARTNER COLLECTION',
           style: TextStyle(
@@ -814,31 +918,30 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: _border),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.image_outlined, color: _gold, size: 42),
-                const SizedBox(height: 12),
-                Text(
-                  cover == null ? 'No cover photograph yet' : cover.fileName,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: _ivory, fontSize: 14),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    cover == null
-                        ? 'Add photographs to showcase '
-                              'your property.'
-                        : 'Secure image preview will be '
-                              'available after integration.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: _sage, fontSize: 12),
+            clipBehavior: Clip.antiAlias,
+            child: cover != null
+                ? SecureMediaImage(media: cover, api: _api)
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.image_outlined, color: _gold, size: 42),
+                      const SizedBox(height: 12),
+                      Text(
+                        'No cover photograph yet',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: _ivory, fontSize: 14),
+                      ),
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          'Add photographs to showcase your property.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: _sage, fontSize: 12),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
           const SizedBox(height: 14),
           const Text(
@@ -856,8 +959,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   // ========================================
 
   Widget _buildAddMedia() {
-    final enabled =
-        _canPrepare && !_picking && !_uploading && _prepared.length < 5;
+    final enabled = _canPrepare && !_busy && _prepared.length < 5;
 
     return _panel(
       child: Column(
@@ -1016,12 +1118,10 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                       width: width,
                       child: PreparedMediaCard(
                         media: media,
-                        onRemove: _uploading || _picking
+                        onRemove: _busy
                             ? null
                             : () => _removePrepared(media.id),
-                        onEditCaption: _uploading || _picking
-                            ? null
-                            : () => _editCaption(media),
+                        onEditCaption: _busy ? null : () => _editCaption(media),
                       ),
                     ),
                 ],
@@ -1057,7 +1157,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
 
           Center(
             child: TextButton(
-              onPressed: _uploading || _picking
+              onPressed: _busy
                   ? null
                   : () {
                       setState(() {
@@ -1198,7 +1298,11 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                 runSpacing: 12,
                 children: [
                   for (final media in items)
-                    SizedBox(width: width, child: _buildMediaCard(media)),
+                    SizedBox(
+                      key: ValueKey(media.id),
+                      width: width,
+                      child: _buildMediaCard(media),
+                    ),
                 ],
               );
             },
@@ -1273,7 +1377,12 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
               color: _midnight,
               child: Stack(
                 children: [
-                  Center(child: Icon(icon, color: _gold, size: 42)),
+                  if (media.isReady && !media.isVideo)
+                    Positioned.fill(
+                      child: SecureMediaImage(media: media, api: _api),
+                    )
+                  else
+                    Center(child: Icon(icon, color: _gold, size: 42)),
                   if (media.isCover && media.isReady)
                     const Positioned(
                       top: 12,
@@ -1339,7 +1448,50 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                 ],
 
                 const SizedBox(height: 10),
-
+                if (media.isReady)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _previewMedia(media),
+                      icon: const Icon(Icons.visibility_outlined, size: 16),
+                      label: const Text('Preview'),
+                    ),
+                  ),
+                if (_canPrepare && (media.isReady || media.isFailed))
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      if (media.canSetAsCover && !media.isCover)
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _runMediaAction(
+                                  () => _api.setCoverPhotograph(
+                                    propertyId: _propertyId,
+                                    mediaId: media.id,
+                                  ),
+                                  'Cover photograph updated.',
+                                ),
+                          child: const Text('Set cover'),
+                        ),
+                      if (media.isReady)
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _editStoredCaption(media),
+                          child: const Text('Caption'),
+                        ),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _deleteStoredMedia(media),
+                        child: const Text(
+                          'Remove',
+                          style: TextStyle(color: _danger),
+                        ),
+                      ),
+                    ],
+                  ),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
@@ -1355,6 +1507,108 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  void _previewMedia(PropertyMedia media) {
+    if (!media.isReady || _busy) return;
+    final Widget viewer = media.isVideo
+        ? FullscreenVideoScreen(media: media, propertyTitle: widget.room.title)
+        : media.isPanorama
+        ? FullscreenPanoramaScreen(
+            media: media,
+            propertyTitle: widget.room.title,
+          )
+        : FullscreenPhotoViewer(
+            photographs: [media],
+            propertyTitle: widget.room.title,
+          );
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => viewer));
+  }
+
+  Future<void> _runMediaAction(
+    Future<Object?> Function() action,
+    String success,
+  ) async {
+    if (!_canPrepare || _busy) return;
+    setState(() => _acting = true);
+    try {
+      await action();
+      _notify(success);
+    } on MediaApiException catch (error) {
+      _notify(error.message);
+    } catch (_) {
+      _notify('Unable to complete the media action. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() => _acting = false);
+        await _loadQuota();
+      }
+    }
+  }
+
+  Future<void> _editStoredCaption(PropertyMedia media) async {
+    if (!_canPrepare || _busy || !media.isReady) return;
+    var caption = media.caption;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit caption'),
+        content: TextFormField(
+          initialValue: media.caption,
+          maxLength: 500,
+          maxLines: 4,
+          onChanged: (value) => caption = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, caption.trim()),
+            child: const Text('Save caption'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || result == null) return;
+    await _runMediaAction(
+      () => _api.updateMediaCaption(
+        propertyId: _propertyId,
+        mediaId: media.id,
+        caption: result,
+      ),
+      'Caption updated.',
+    );
+  }
+
+  Future<void> _deleteStoredMedia(PropertyMedia media) async {
+    if (!_canPrepare || _busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove media?'),
+        content: Text(
+          'Remove ${media.fileName} from this property? '
+          'The server must accept the deletion request.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove', style: TextStyle(color: _danger)),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    await _runMediaAction(
+      () => _api.deleteMedia(propertyId: _propertyId, mediaId: media.id),
+      'Deletion request accepted.',
     );
   }
 

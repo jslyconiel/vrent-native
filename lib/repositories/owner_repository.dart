@@ -212,9 +212,7 @@ class OwnerRepository {
     await authUser.getIdToken(true);
 
     if (!authUser.emailVerified) {
-      throw StateError(
-        'Verify your email address before saving properties.',
-      );
+      throw StateError('Verify your email address before saving properties.');
     }
 
     if (room.ownerId != uid) {
@@ -325,9 +323,7 @@ class OwnerRepository {
 
     final data = parent.data();
 
-    if (data == null ||
-        data['ownerId'] != uid ||
-        data['isBranch'] == true) {
+    if (data == null || data['ownerId'] != uid || data['isBranch'] == true) {
       throw StateError(
         'The selected main property must belong to you and cannot be a branch.',
       );
@@ -500,9 +496,7 @@ class OwnerRepository {
 
     final hasOpenBooking = bookings.docs.any((booking) {
       final status = booking.data()['status'];
-      return status == 'pending' ||
-          status == 'approved' ||
-          status == 'active';
+      return status == 'pending' || status == 'approved' || status == 'active';
     });
 
     if (hasOpenBooking) {
@@ -537,9 +531,7 @@ class OwnerRepository {
       if (totalSlots is int &&
           slotsAvailable is int &&
           slotsAvailable != totalSlots) {
-        throw StateError(
-          'Properties with occupied spaces cannot be deleted.',
-        );
+        throw StateError('Properties with occupied spaces cannot be deleted.');
       }
 
       transaction.delete(reference);

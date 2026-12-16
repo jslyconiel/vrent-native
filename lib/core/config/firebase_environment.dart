@@ -71,7 +71,9 @@ class FirebaseEnvironment {
         // The firebase_app_check package basic activation is sufficient
         // Play Integrity provider is configured in android/app/build.gradle via
         // com.google.firebase:firebase-appcheck-playintegrity dependency
-        debugPrint('VRent: App Check initialized for production (Play Integrity via Gradle)');
+        debugPrint(
+          'VRent: App Check initialized for production (Play Integrity via Gradle)',
+        );
       } else {
         // Development: Basic activation - debug provider restricted to explicit configs
         debugPrint('VRent: App Check initialized for development');

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore;
 
 import '../media/models/media_upload_progress.dart';
+import '../media/screens/owner_media_screen.dart';
 import '../media/models/prepared_media.dart';
 import '../media/models/prepared_video.dart';
 import '../media/widgets/prepared_media_card.dart';
@@ -82,6 +83,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   List<String>? _remoteSchools;
   List<String>? _remoteLandmarks;
   String? _savedDraftId;
+  Room? _mediaRoom;
   String _saveStatus = '';
   bool _verifyingLocation = false;
   bool _locationVerified = false;
@@ -591,7 +593,9 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   }
 
   void _next() {
-    if (_saving || _pickingMedia || !_validateStep(_step)) return;
+    if (_saving || _pickingMedia || _uploadingMedia || !_validateStep(_step)) {
+      return;
+    }
 
     if (_step < 4) {
       FocusScope.of(context).unfocus();
@@ -605,7 +609,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   }
 
   void _previous() {
-    if (_saving || _step == 0) return;
+    if (_saving || _pickingMedia || _uploadingMedia || _step == 0) return;
 
     FocusScope.of(context).unfocus();
 
@@ -672,9 +676,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   }
 
   Future<void> _save() async {
-    if (_pickingMedia) return;
-
-    if (_saving) return;
+    if (_pickingMedia || _uploadingMedia || _saving) return;
 
     if (!_canManage) {
       _message('Verified owner account required.');
@@ -749,11 +751,11 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         latitude: _propertyLocation?.latitude ?? 0,
         longitude: _propertyLocation?.longitude ?? 0,
         isPublished: previous?.isPublished ?? false,
-        isBranch: previous?.isBranch ??
+        isBranch:
+            previous?.isBranch ??
             (widget.branchNumber != null && widget.branchNumber! > 1),
         branchNumber: previous?.branchNumber ?? widget.branchNumber ?? 1,
-        mainPropertyId:
-            previous?.mainPropertyId ?? widget.mainPropertyId ?? '',
+        mainPropertyId: previous?.mainPropertyId ?? widget.mainPropertyId ?? '',
       );
 
       final propertyId = await _repository.saveProperty(
@@ -771,7 +773,11 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
       if (!mounted || !mediaComplete) return;
 
-      Navigator.of(context).pop(true);
+      // Stay on the listing route. The secure media manager requires a
+      // persisted property ID; do not create another property to add media.
+      setState(() {
+        _mediaRoom = previous?.isRestricted == true ? previous! : room;
+      });
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') {
         _message(
@@ -863,12 +869,13 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     var failed = false;
 
     try {
-      for (
-        var offset = 0;
-        offset < pending.length;
-        offset += 5
-      ) {
+      for (var offset = 0; offset < pending.length; offset += 5) {
         final batch = pending.skip(offset).take(5).toList();
+
+        for (final media in batch) {
+          await _cleanupFailedSession(media.id);
+        }
+        if (!mounted) return false;
 
         final result = await _uploader.uploadBatch(
           propertyId: propertyId,
@@ -927,6 +934,11 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
     if (!mounted) return false;
 
+    // Cancellation between batches must not discard unsent selections.
+    if (_preparedPhotos.isNotEmpty || _preparedVideos.isNotEmpty) {
+      failed = true;
+    }
+
     if (failed) {
       _message(
         'Draft saved. Some media was not uploaded. '
@@ -939,7 +951,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   }
 
   Future<void> _retryMediaItem(PreparedMedia media) async {
-    if (_uploadingMedia || _saving) return;
+    if (_uploadingMedia || _saving || _pickingMedia) return;
 
     final propertyId = _savedDraftId;
 
@@ -953,8 +965,6 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       return;
     }
 
-    await _cleanupFailedSession(media.id);
-
     final cancellation = MediaUploadCancellation();
 
     setState(() {
@@ -964,6 +974,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     });
 
     try {
+      await _cleanupFailedSession(media.id);
+      if (!mounted) return;
       final result = await _uploader.uploadMedia(
         propertyId: propertyId,
         media: media,
@@ -1011,11 +1023,24 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final savedRoom = _mediaRoom;
+    final savedId = _savedDraftId;
+    if (savedRoom != null && savedId != null) {
+      return OwnerMediaScreen(
+        key: ValueKey('listing-media-$savedId'),
+        user: widget.user,
+        room: savedRoom,
+        savedPropertyId: savedId,
+        onFinishListing: () => Navigator.of(context).pop(true),
+      );
+    }
+
+    final busy = _saving || _pickingMedia || _uploadingMedia;
     return PopScope(
-      canPop: !_saving,
+      canPop: !busy,
       child: Scaffold(
         appBar: AppBar(
-          automaticallyImplyLeading: !_saving,
+          automaticallyImplyLeading: !busy,
           title: Text(
             _editing
                 ? 'Edit property'
@@ -1337,8 +1362,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       return;
     }
 
-    final propertyId =
-        _savedDraftId ?? widget.room?.id;
+    final propertyId = _savedDraftId ?? widget.room?.id;
 
     setState(() {
       _propertyLocationChanged = true;
@@ -1369,8 +1393,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     });
 
     try {
-      final result =
-          await _locationVerificationApi.verify(propertyId);
+      final result = await _locationVerificationApi.verify(propertyId);
 
       if (!mounted) return;
 
@@ -1388,10 +1411,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
       setState(() {
         _locationVerified = false;
-        _locationOutsideServiceArea =
-            error.code == 'outside_service_area';
-        _locationVerificationUnavailable =
-            error.code != 'outside_service_area';
+        _locationOutsideServiceArea = error.code == 'outside_service_area';
+        _locationVerificationUnavailable = error.code != 'outside_service_area';
         _locationVerificationError = error.message;
       });
 
@@ -1451,8 +1472,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       icon = Icons.cloud_off_outlined;
       color = AppColors.gold;
       title = 'Verification temporarily unavailable';
-      message = _locationVerificationError ??
-          'The verification service is unavailable. Draft saving remains available.';
+      message = _locationVerificationError ?? 'The verification service is unavailable. Draft saving remains available.';
       showRetry = true;
     } else {
       icon = Icons.pending_outlined;
@@ -1514,8 +1534,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
               onPressed: _saving
                   ? null
                   : () {
-                      final propertyId =
-                          _savedDraftId ?? widget.room?.id;
+                      final propertyId = _savedDraftId ?? widget.room?.id;
                       if (propertyId != null) {
                         unawaited(_verifySavedLocation(propertyId));
                       }
@@ -1870,17 +1889,16 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   }
 
   Future<void> _pickGalleryPhotos() async {
-    if (_saving ||
-        _pickingMedia ||
-        _uploadingMedia ||
-        !_canManage) {
+    if (_saving || _pickingMedia || _uploadingMedia || !_canManage) {
       return;
     }
 
     final remaining = MediaConfig.maximumImages - _preparedPhotos.length;
 
     if (remaining <= 0) {
-      _message('The maximum of ${MediaConfig.maximumImages} photos is selected.');
+      _message(
+        'The maximum of ${MediaConfig.maximumImages} photos is selected.',
+      );
       return;
     }
 
@@ -1917,15 +1935,14 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   }
 
   Future<void> _pickGalleryVideo() async {
-    if (_saving ||
-        _pickingMedia ||
-        _uploadingMedia ||
-        !_canManage) {
+    if (_saving || _pickingMedia || _uploadingMedia || !_canManage) {
       return;
     }
 
     if (_preparedVideos.length >= MediaConfig.maximumVideos) {
-      _message('The maximum of ${MediaConfig.maximumVideos} videos is selected.');
+      _message(
+        'The maximum of ${MediaConfig.maximumVideos} videos is selected.',
+      );
       return;
     }
 
@@ -1989,11 +2006,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     }
 
     final controller = createLocalVideoController(
-      XFile(
-        path,
-        name: video.fileName,
-        mimeType: video.contentType,
-      ),
+      XFile(path, name: video.fileName, mimeType: video.contentType),
     );
 
     try {
@@ -2020,10 +2033,9 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 AspectRatio(
-                  aspectRatio:
-                      controller.value.aspectRatio == 0
-                          ? 16 / 9
-                          : controller.value.aspectRatio,
+                  aspectRatio: controller.value.aspectRatio == 0
+                      ? 16 / 9
+                      : controller.value.aspectRatio,
                   child: VideoPlayer(controller),
                 ),
                 const SizedBox(height: 12),
@@ -2058,9 +2070,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
             controller: controller,
             maxLines: 3,
             maxLength: 500,
-            decoration: const InputDecoration(
-              hintText: 'Optional caption',
-            ),
+            decoration: const InputDecoration(hintText: 'Optional caption'),
           ),
           actions: [
             TextButton(
@@ -2088,8 +2098,9 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         _preparedPhotos[index] = media.copyWith(caption: updated);
       }
 
-      final videoIndex =
-          _preparedVideos.indexWhere((item) => item.id == media.id);
+      final videoIndex = _preparedVideos.indexWhere(
+        (item) => item.id == media.id,
+      );
 
       if (videoIndex >= 0) {
         _preparedVideos[videoIndex] = _preparedVideos[videoIndex].copyWith(
@@ -2101,6 +2112,40 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
   List<Widget> _mediaInformation() {
     return [
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.elevated,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.gold),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Manage property media',
+              style: AppTheme.editorial(fontSize: 23),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Save your listing details first to unlock the full media '
+              'manager here: gallery, camera, cover photo, video tours, '
+              '360° panoramas and cloud storage information.',
+              style: TextStyle(color: AppColors.sage, height: 1.5),
+            ),
+            const SizedBox(height: 14),
+            PremiumButton(
+              label: 'Save & open media manager',
+              icon: Icons.perm_media_outlined,
+              onPressed:
+                  _saving || _uploadingMedia || _pickingMedia || !_canManage
+                  ? null
+                  : _save,
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 26),
       Text('Property photographs', style: AppTheme.editorial(fontSize: 24)),
       const SizedBox(height: 8),
       const Text(
@@ -2122,12 +2167,10 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
                 width: 260,
                 child: PreparedMediaCard(
                   media: media,
-                  onRemove: _saving || _uploadingMedia
+                  onRemove: _saving || _uploadingMedia || _pickingMedia
                       ? null
-                      : () => setState(
-                          () => _preparedPhotos.remove(media),
-                        ),
-                  onEditCaption: _saving || _uploadingMedia
+                      : () => setState(() => _preparedPhotos.remove(media)),
+                  onEditCaption: _saving || _uploadingMedia || _pickingMedia
                       ? null
                       : () => _editMediaCaption(media),
                 ),
@@ -2142,7 +2185,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
             ? 'Choose photos from gallery'
             : 'Add more photos',
         icon: Icons.photo_library_outlined,
-        onPressed: _saving ||
+        onPressed:
+            _saving ||
                 _pickingMedia ||
                 _uploadingMedia ||
                 !_canManage ||
@@ -2189,12 +2233,10 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: PreparedVideoCard(
                   video: video,
-                  onRemove: _saving || _uploadingMedia
+                  onRemove: _saving || _uploadingMedia || _pickingMedia
                       ? null
-                      : () => setState(
-                          () => _preparedVideos.remove(video),
-                        ),
-                  onEditCaption: _saving || _uploadingMedia
+                      : () => setState(() => _preparedVideos.remove(video)),
+                  onEditCaption: _saving || _uploadingMedia || _pickingMedia
                       ? null
                       : () => _editMediaCaption(video.toPreparedMedia()),
                   onPreview: () => _previewPreparedVideo(video),
@@ -2211,7 +2253,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
             : 'Add another video',
         icon: Icons.video_library_outlined,
         outlined: true,
-        onPressed: _saving ||
+        onPressed:
+            _saving ||
                 _pickingMedia ||
                 _uploadingMedia ||
                 !_canManage ||
@@ -2273,7 +2316,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: _saving || _uploadingMedia
+              onPressed: _saving || _uploadingMedia || _pickingMedia
                   ? null
                   : () => _retryMediaItem(media),
               icon: const Icon(Icons.refresh),
@@ -2287,11 +2330,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         'The property draft is saved before media upload. If an upload '
         'fails, the draft and prepared files are retained so you can retry '
         'without creating another property.',
-        style: TextStyle(
-          color: AppColors.champagne,
-          fontSize: 12,
-          height: 1.6,
-        ),
+        style: TextStyle(color: AppColors.champagne, fontSize: 12, height: 1.6),
       ),
 
       const SizedBox(height: 30),
@@ -2472,7 +2511,9 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
                         label: 'Previous',
                         outlined: true,
                         icon: Icons.arrow_back_rounded,
-                        onPressed: _saving ? null : _previous,
+                        onPressed: _saving || _pickingMedia || _uploadingMedia
+                            ? null
+                            : _previous,
                       ),
                     ),
 
@@ -2486,14 +2527,14 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
                           ? (_saving && _saveStatus.isNotEmpty
                                 ? _saveStatus
                                 : (_editing || _savedDraftId != null
-                                      ? 'Save changes'
-                                      : 'Save property draft'))
+                                      ? 'Save & manage media'
+                                      : 'Save draft & manage media'))
                           : 'Continue',
                       icon: _step == 4
                           ? Icons.save_outlined
                           : Icons.arrow_forward_rounded,
                       loading: _saving,
-                      onPressed: _saving
+                      onPressed: _saving || _pickingMedia || _uploadingMedia
                           ? null
                           : () {
                               if (!_canManage) {

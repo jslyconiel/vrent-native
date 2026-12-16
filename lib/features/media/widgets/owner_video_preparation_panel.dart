@@ -15,6 +15,10 @@ class OwnerVideoPreparationPanel extends StatefulWidget {
   final int existingVideoCount;
   final int maximumVideos;
   final bool enabled;
+  // Temporary UI lock, unlike enabled (which represents access).
+  final bool interactionLocked;
+  final bool uploadEnabled;
+  final void Function(bool busy, bool hasPrepared)? onStateChanged;
 
   const OwnerVideoPreparationPanel({
     super.key,
@@ -22,6 +26,9 @@ class OwnerVideoPreparationPanel extends StatefulWidget {
     required this.existingVideoCount,
     this.maximumVideos = 2,
     this.enabled = true,
+    this.interactionLocked = false,
+    this.uploadEnabled = true,
+    this.onStateChanged,
   });
 
   @override
@@ -60,7 +67,13 @@ class _OwnerVideoPreparationPanelState
       .clamp(0, widget.maximumVideos)
       .toInt();
 
-  bool get _canPrepare => widget.enabled && !_busy && _remainingSlots > 0;
+  bool get _canInteract =>
+      widget.enabled && !widget.interactionLocked && !_busy && !_uploading;
+  bool get _canPrepare => _canInteract && _remainingSlots > 0;
+
+  void _reportState() {
+    widget.onStateChanged?.call(_busy || _uploading, _prepared.isNotEmpty);
+  }
 
   int get _totalBytes =>
       _prepared.fold<int>(0, (total, video) => total + video.fileSize);
@@ -93,6 +106,7 @@ class _OwnerVideoPreparationPanelState
       _workflowStage = VideoWorkflowStage.selecting;
       _workflowProgress = 0;
     });
+    _reportState();
 
     try {
       final video = camera
@@ -170,12 +184,13 @@ class _OwnerVideoPreparationPanelState
         setState(() {
           _busy = false;
         });
+        _reportState();
       }
     }
   }
 
   Future<void> _editCaption(PreparedVideo video) async {
-    if (_busy || !widget.enabled) {
+    if (!_canInteract) {
       return;
     }
 
@@ -249,7 +264,7 @@ class _OwnerVideoPreparationPanelState
     if (!mounted ||
         caption == null ||
         propertyId != widget.propertyId ||
-        !widget.enabled) {
+        !_canInteract) {
       return;
     }
 
@@ -277,7 +292,7 @@ class _OwnerVideoPreparationPanelState
   }
 
   void _removeVideo(PreparedVideo video) {
-    if (_busy) {
+    if (!_canInteract) {
       return;
     }
 
@@ -286,10 +301,11 @@ class _OwnerVideoPreparationPanelState
 
       _error = null;
     });
+    _reportState();
   }
 
   Future<void> _clearPrepared() async {
-    if (_busy || _prepared.isEmpty) {
+    if (!_canInteract || _prepared.isEmpty) {
       return;
     }
 
@@ -335,7 +351,10 @@ class _OwnerVideoPreparationPanelState
       },
     );
 
-    if (!mounted || confirmed != true || propertyId != widget.propertyId) {
+    if (!mounted ||
+        confirmed != true ||
+        propertyId != widget.propertyId ||
+        !_canInteract) {
       return;
     }
 
@@ -343,10 +362,11 @@ class _OwnerVideoPreparationPanelState
       _prepared.clear();
       _error = null;
     });
+    _reportState();
   }
 
   Future<void> _uploadPrepared() async {
-    if (_busy || _uploading || _prepared.isEmpty) {
+    if (!_canInteract || !widget.uploadEnabled || _prepared.isEmpty) {
       return;
     }
 
@@ -359,6 +379,7 @@ class _OwnerVideoPreparationPanelState
       _error = null;
       _uploadResult = null;
     });
+    _reportState();
 
     try {
       final items = _prepared
@@ -396,24 +417,25 @@ class _OwnerVideoPreparationPanelState
       setState(() {
         _uploadResult = result;
 
-        final completedIds = result.successfulUploads
+        final attemptedIds = result.items
+            .where(
+              (item) => item.isCompleted || item.isFailed || item.hasSession,
+            )
             .map((item) => item.media.id)
             .toSet();
 
-        _prepared.removeWhere((video) => completedIds.contains(video.id));
+        _prepared.removeWhere((video) => attemptedIds.contains(video.id));
 
         if (result.hasFailures) {
           _error =
-              '${result.failedItems} video upload '
-              '${result.failedItems == 1 ? 'failed' : 'failed'}.';
+              '${result.failedItems} video upload(s) failed. Review the media library before selecting the files again.';
         }
       });
     } catch (_) {
       if (mounted && propertyId == widget.propertyId) {
         setState(() {
-          _error =
-              'Unable to upload the prepared videos. '
-              'No new media reservations should be created.';
+          _prepared.clear();
+          _error = 'Upload interrupted. Review the media library before selecting the videos again.';
         });
       }
     } finally {
@@ -422,6 +444,7 @@ class _OwnerVideoPreparationPanelState
           _uploading = false;
           _cancellation = null;
         });
+        _reportState();
       }
     }
   }
@@ -724,10 +747,7 @@ class _OwnerVideoPreparationPanelState
           Text(
             '${_workflowStage.label}...',
 
-            style: const TextStyle(
-              color: _ivory,
-              fontWeight: FontWeight.w600,
-            ),
+            style: const TextStyle(color: _ivory, fontWeight: FontWeight.w600),
           ),
 
           const SizedBox(height: 6),
@@ -819,7 +839,7 @@ class _OwnerVideoPreparationPanelState
 
             if (_prepared.isNotEmpty)
               TextButton(
-                onPressed: _busy ? null : _clearPrepared,
+                onPressed: !_canInteract ? null : _clearPrepared,
 
                 child: const Text(
                   'Clear all',
@@ -842,11 +862,9 @@ class _OwnerVideoPreparationPanelState
                 key: ValueKey(video.id),
                 video: video,
 
-                onRemove: _busy ? null : () => _removeVideo(video),
+                onRemove: !_canInteract ? null : () => _removeVideo(video),
 
-                onEditCaption: _busy || !widget.enabled
-                    ? null
-                    : () => _editCaption(video),
+                onEditCaption: !_canInteract ? null : () => _editCaption(video),
               ),
             ),
 
@@ -959,7 +977,9 @@ class _OwnerVideoPreparationPanelState
         ],
         const SizedBox(height: 12),
         FilledButton.icon(
-          onPressed: _uploading || _prepared.isEmpty ? null : _uploadPrepared,
+          onPressed: !_canInteract || !widget.uploadEnabled || _prepared.isEmpty
+              ? null
+              : _uploadPrepared,
           style: FilledButton.styleFrom(
             minimumSize: const Size(double.infinity, 52),
             backgroundColor: _gold,
@@ -971,6 +991,8 @@ class _OwnerVideoPreparationPanelState
           label: Text(
             _uploading
                 ? 'Uploading...'
+                : !widget.uploadEnabled
+                ? 'Cloud uploads unavailable'
                 : 'Upload ${_prepared.length} '
                       '${_prepared.length == 1 ? 'video' : 'videos'}',
           ),
