@@ -83,10 +83,14 @@ async function readUsage() {
       cachedAt = Date.now();
 
       return report;
-    } catch {
+    } catch (error) {
+      console.error('[FREE TIER GUARD] Usage check failed:', {
+        name: error?.name,
+        httpCode: Number(error?.http_code) || null,
+      });
       throw new FreeTierGuardError(
-        'Cloudinary usage could not be verified. '
-          'Uploads are paused until the free-tier '
+        'Cloudinary usage could not be verified. ' +
+          'Uploads are paused until the free-tier ' +
           'balance is confirmed.',
         'FREE_TIER_USAGE_UNAVAILABLE'
       );
@@ -100,6 +104,37 @@ async function readUsage() {
 
 function evaluateUsage(report, request) {
   const reasons = [];
+
+  const credits = report?.credits;
+
+  if (
+    !credits ||
+    typeof credits.used_percent !== 'number' ||
+    !Number.isFinite(credits.used_percent) ||
+    credits.used_percent < 0 ||
+    !Number.isFinite(credits.limit) ||
+    credits.limit <= 0
+  ) {
+    reasons.push(
+      'Cloudinary credit usage could not be verified.'
+    );
+  } else if (
+    credits.used_percent >=
+    FREE_TIER_POLICY.maximumUsedPercent
+  ) {
+    reasons.push(
+      'Cloudinary credit usage has reached the safe limit.'
+    );
+  }
+
+  if (
+    !Number.isFinite(report?.storage?.usage) ||
+    report.storage.usage < 0
+  ) {
+    reasons.push(
+      'Cloudinary storage usage could not be verified.'
+    );
+  }
 
   const plan = String(report.plan ?? '').toLowerCase();
 
@@ -270,3 +305,4 @@ module.exports = {
   getStatus,
   invalidateCache,
 };
+

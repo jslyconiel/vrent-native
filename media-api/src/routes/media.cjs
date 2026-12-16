@@ -120,7 +120,9 @@ router.get(
         success: true,
 
         uploadEnabled:
-          UPLOAD_POLICY.enabled,
+          UPLOAD_POLICY.enabled &&
+          freeTierGuard.checked &&
+          freeTierGuard.allowed,
 
         freeTierGuard,
 

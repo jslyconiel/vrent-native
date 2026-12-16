@@ -161,3 +161,5 @@ emulator-data/
 build/
 .dart_tool/
 *.apk
+
+/media-api/.env

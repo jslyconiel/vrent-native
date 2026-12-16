@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
+    "check:syntax": "node scripts/check-syntax.cjs",
     "start": "node src/server.cjs",
     "dev": "node --watch src/server.cjs"
   },

@@ -2,7 +2,10 @@
 'use strict';
 
 const test = require('node:test');
+
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const {
   normalizeCity,
@@ -239,6 +242,36 @@ test('rejects points inside polygon holes', () => {
   assert.equal(
     withHole.validate(8.2, 123.2),
     BOUNDARY_STATUS.INSIDE,
+  );
+});
+
+test('bundled Oroquieta boundary accepts a central city coordinate', () => {
+  const geojson = JSON.parse(
+    fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'data', 'oroquieta-boundary.geojson'),
+      'utf8',
+    ),
+  );
+  const oroquieta = createBoundaryValidator(geojson);
+
+  assert.equal(
+    oroquieta.validate(8.485, 123.805),
+    BOUNDARY_STATUS.INSIDE,
+  );
+});
+
+test('bundled Oroquieta boundary rejects Ozamiz City', () => {
+  const geojson = JSON.parse(
+    fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'data', 'oroquieta-boundary.geojson'),
+      'utf8',
+    ),
+  );
+  const oroquieta = createBoundaryValidator(geojson);
+
+  assert.equal(
+    oroquieta.validate(8.146, 123.840),
+    BOUNDARY_STATUS.OUTSIDE,
   );
 });
 

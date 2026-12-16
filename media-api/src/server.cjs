@@ -210,6 +210,7 @@ app.get('/health', async (req, res) => {
 
     uploadEnabled:
       UPLOAD_POLICY.enabled &&
+      freeTierGuard.checked &&
       freeTierGuard.allowed,
 
     uploadRequested:
@@ -337,7 +338,20 @@ app.use((error, req, res, next) => {
 
 async function start() {
   try {
-    await checkStorageConnection();
+    let storageConnected = false;
+
+    try {
+      storageConnected = await checkStorageConnection();
+    } catch (error) {
+      console.error(
+        '[WARN] Cloudinary unavailable:',
+        error.name,
+        error.message
+      );
+      console.error(
+        '[WARN] Media uploads remain fail-closed.'
+      );
+    }
 
     // ======================================
     // MEDIA DELETION WORKER
@@ -358,9 +372,15 @@ async function start() {
     require('./services/cleanup-worker.cjs')
       .startCleanupWorker();
 
-    console.log(
-      '[OK] Cloudinary storage connected.'
-    );
+    if (storageConnected) {
+      console.log(
+        '[OK] Cloudinary storage connected.'
+      );
+    } else {
+      console.log(
+        '[WARN] Cloudinary storage unavailable; uploads disabled.'
+      );
+    }
 
     // ======================================
     // LOCATION CONFIGURATION

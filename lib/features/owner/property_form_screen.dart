@@ -22,7 +22,9 @@ import 'package:vrent/features/maps/data/oroquieta_barangays.dart';
 import 'package:vrent/features/maps/services/property_location_policy.dart';
 import 'package:vrent/features/maps/widgets/oroquieta_barangay_field.dart';
 import 'package:vrent/features/maps/widgets/service_area_panel.dart';
-import 'package:vrent/features/maps/widgets/location_verification_status.dart';
+import 'package:vrent/features/maps/services/location_verification_api.dart';
+import 'package:vrent/features/maps/models/location_verification_status.dart'
+    as location_model;
 
 import 'package:vrent/features/maps/models/geo_point.dart';
 import 'package:vrent/features/maps/widgets/property_location_field.dart';
@@ -64,6 +66,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   final _mediaPicker = MediaPickerService();
   final _videoWorkflow = OwnerVideoWorkflowService();
   final _uploader = MediaUploadService();
+  final _locationVerificationApi = LocationVerificationApi();
 
   final List<PreparedMedia> _preparedPhotos = [];
   final List<PreparedVideo> _preparedVideos = [];
@@ -80,6 +83,11 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   List<String>? _remoteLandmarks;
   String? _savedDraftId;
   String _saveStatus = '';
+  bool _verifyingLocation = false;
+  bool _locationVerified = false;
+  bool _locationOutsideServiceArea = false;
+  bool _locationVerificationUnavailable = false;
+  String? _locationVerificationError;
 
   List<String>? _directoryList(dynamic value, String other) {
     if (value is! List || value.isEmpty || value.length > 250) return null;
@@ -372,6 +380,14 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       _totalSlots.addListener(_syncInitialAvailability);
       _syncInitialAvailability();
     }
+
+    if (_editing && room != null && room.latitude != 0 && room.longitude != 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_verifySavedLocation(room.id));
+        }
+      });
+    }
   }
 
   void _syncInitialAvailability() {
@@ -393,6 +409,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     _directorySubscription?.cancel();
     _uploadCancellation?.cancel();
     unawaited(_videoWorkflow.cancel());
+    _locationVerificationApi.dispose();
 
     if (!_uploadingMedia) {
       _uploader.dispose();
@@ -745,6 +762,10 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       );
       _savedDraftId = propertyId;
       if (!mounted) return;
+
+      if (_propertyLocation?.hasLocation == true) {
+        await _verifySavedLocation(propertyId);
+      }
 
       final mediaComplete = await _uploadPendingMedia();
 
@@ -1316,10 +1337,194 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       return;
     }
 
+    final propertyId =
+        _savedDraftId ?? widget.room?.id;
+
     setState(() {
       _propertyLocationChanged = true;
       _selectedPropertyLocation = point;
+      _locationVerified = false;
+      _locationOutsideServiceArea = false;
+      _locationVerificationUnavailable = false;
+      _locationVerificationError = null;
+      _verifyingLocation = false;
     });
+
+    if (point == null) return;
+
+    if (propertyId != null) {
+      unawaited(_verifySavedLocation(propertyId));
+    }
+  }
+
+  Future<void> _verifySavedLocation(String propertyId) async {
+    if (!mounted || _verifyingLocation) return;
+
+    setState(() {
+      _verifyingLocation = true;
+      _locationVerified = false;
+      _locationOutsideServiceArea = false;
+      _locationVerificationUnavailable = false;
+      _locationVerificationError = null;
+    });
+
+    try {
+      final result =
+          await _locationVerificationApi.verify(propertyId);
+
+      if (!mounted) return;
+
+      setState(() {
+        _locationVerified = result.isVerified;
+        _locationOutsideServiceArea =
+            result.status == location_model.LocationVerificationStatus.unknown;
+        _locationVerificationUnavailable =
+            !result.verificationEnabled ||
+            result.status ==
+                location_model.LocationVerificationStatus.unavailable;
+      });
+    } on LocationVerificationException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _locationVerified = false;
+        _locationOutsideServiceArea =
+            error.code == 'outside_service_area';
+        _locationVerificationUnavailable =
+            error.code != 'outside_service_area';
+        _locationVerificationError = error.message;
+      });
+
+      debugPrint(
+        'Property location verification failed '
+        '(code=${error.code}, status=${error.statusCode})',
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _locationVerified = false;
+        _locationOutsideServiceArea = false;
+        _locationVerificationUnavailable = true;
+        _locationVerificationError =
+            'Verification temporarily unavailable. Please retry.';
+      });
+      debugPrint('Property location verification failed: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _verifyingLocation = false);
+      }
+    }
+  }
+
+  Widget _buildLocationVerificationStatus() {
+    final point = _propertyLocation;
+
+    IconData icon;
+    Color color;
+    String title;
+    String message;
+    bool showRetry = false;
+
+    if (point == null || !point.hasLocation) {
+      icon = Icons.location_off_outlined;
+      color = AppColors.sage;
+      title = 'Location not selected';
+      message = 'Pin the property on the map to verify it.';
+    } else if (_verifyingLocation) {
+      icon = Icons.autorenew_rounded;
+      color = AppColors.gold;
+      title = 'Verifying location';
+      message = 'Checking the pin within Oroquieta City.';
+    } else if (_locationOutsideServiceArea) {
+      icon = Icons.location_off_outlined;
+      color = const Color(0xFFE57373);
+      title = 'Outside service area';
+      message = 'VRent only supports properties within Oroquieta City.';
+      showRetry = true;
+    } else if (_locationVerified) {
+      icon = Icons.verified_outlined;
+      color = AppColors.success;
+      title = 'Location verified';
+      message = 'The property is within Oroquieta City.';
+    } else if (_locationVerificationUnavailable) {
+      icon = Icons.cloud_off_outlined;
+      color = AppColors.gold;
+      title = 'Verification temporarily unavailable';
+      message = _locationVerificationError ??
+          'The verification service is unavailable. Draft saving remains available.';
+      showRetry = true;
+    } else {
+      icon = Icons.pending_outlined;
+      color = AppColors.gold;
+      title = 'Location verification pending';
+      message = _savedDraftId != null || _editing
+          ? 'Retry verification for the exact selected coordinates.'
+          : 'Save the property draft to verify this map pin automatically.';
+      showRetry = _savedDraftId != null || _editing;
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      message,
+                      style: const TextStyle(
+                        color: AppColors.sage,
+                        fontSize: 12,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (showRetry) ...[
+            const SizedBox(height: 12),
+            PremiumButton(
+              label: 'Retry verification',
+              outlined: true,
+              icon: Icons.refresh_rounded,
+              onPressed: _saving
+                  ? null
+                  : () {
+                      final propertyId =
+                          _savedDraftId ?? widget.room?.id;
+                      if (propertyId != null) {
+                        unawaited(_verifySavedLocation(propertyId));
+                      }
+                    },
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   List<Widget> _locationInformation() {
@@ -1439,7 +1644,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
       const SizedBox(height: 16),
 
-      LocationVerificationStatus(point: _propertyLocation),
+      _buildLocationVerificationStatus(),
 
       const SizedBox(height: 14),
 

@@ -241,6 +241,40 @@ test('unauthorized owner and suspended owner cannot create drafts', async () => 
   ));
 });
 
+test('unverified email cannot publish a property', async () => {
+  const db = authenticatedDb(OWNER);
+  const propertyRef = doc(db, 'rooms', 'email-unverified-property');
+
+  await assertSucceeds(setDoc(propertyRef, draftProperty(propertyRef.id)));
+
+  await assertFails(updateDoc(
+    doc(authenticatedDb(OWNER, false), 'rooms', 'email-unverified-property'),
+    {
+      isPublished: true,
+      updatedAt: serverTimestamp(),
+    },
+  ));
+});
+
+test('unverified owner cannot publish an owned draft', async () => {
+  const db = authenticatedDb(OWNER);
+  const propertyRef = doc(db, 'rooms', 'owner-unverified-property');
+
+  await assertSucceeds(setDoc(propertyRef, draftProperty(propertyRef.id)));
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), 'users', OWNER),
+      profile(OWNER, 'owner', { isVerified: false }),
+    );
+  });
+
+  await assertFails(updateDoc(propertyRef, {
+    isPublished: true,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
 test('existing property owner can edit draft and duplicate id remains one document', async () => {
   const db = authenticatedDb(OWNER);
   const propertyRef = doc(db, 'rooms', 'editable-property');
@@ -325,4 +359,65 @@ test('publication requires location verification and is rejected as incomplete',
 
   const snapshot = await assertSucceeds(getDoc(propertyRef));
   assert.equal(snapshot.data().isPublished, true);
+});
+
+test('suspended, restricted, unauthorized, and administrative modifications cannot publish', async () => {
+  const ownerDb = authenticatedDb(OWNER);
+  const restrictedRef = doc(ownerDb, 'rooms', 'restricted-publication');
+  await assertSucceeds(setDoc(
+    restrictedRef,
+    draftProperty(restrictedRef.id),
+  ));
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(
+      doc(context.firestore(), 'rooms', 'restricted-publication'),
+      { isRestricted: true },
+    );
+  });
+
+  await assertFails(updateDoc(restrictedRef, {
+    isPublished: true,
+    updatedAt: serverTimestamp(),
+  }));
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), 'users', OWNER),
+      profile(OWNER, 'owner', { isSuspended: true }),
+    );
+  });
+
+  const suspendedRef = doc(authenticatedDb(OWNER), 'rooms', 'suspended-publication');
+  await assertFails(setDoc(
+    suspendedRef,
+    draftProperty(suspendedRef.id),
+  ));
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), 'users', OWNER),
+      profile(OWNER, 'owner'),
+    );
+  });
+
+  const unauthorizedRef = doc(ownerDb, 'rooms', 'unauthorized-publication');
+  await assertSucceeds(setDoc(
+    unauthorizedRef,
+    draftProperty(unauthorizedRef.id),
+  ));
+
+  await assertFails(updateDoc(
+    doc(authenticatedDb(OTHER_OWNER), 'rooms', 'unauthorized-publication'),
+    {
+      isPublished: true,
+      updatedAt: serverTimestamp(),
+    },
+  ));
+
+  await assertFails(updateDoc(restrictedRef, {
+    isRestricted: true,
+    isPublished: true,
+    updatedAt: serverTimestamp(),
+  }));
 });

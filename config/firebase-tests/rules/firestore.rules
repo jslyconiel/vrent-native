@@ -1892,6 +1892,34 @@ function validPropertyCreationRelationship(roomId, data) {
     );
 }
 
+function validNormalPropertyCreation(roomId, data) {
+  return data.isBranch == false
+    && data.branchNumber == 1
+    && data.mainPropertyId == roomId;
+}
+
+function validBranchPropertyCreation(data) {
+  let parentPath =
+    /databases/$(database)/documents/rooms/$(data.mainPropertyId);
+  let parent = get(parentPath).data;
+
+  return data.isBranch == true
+
+    && data.branchNumber >= 2
+
+    && data.mainPropertyId is string
+
+    && data.mainPropertyId.size() > 0
+
+    && exists(parentPath)
+
+    && parent.ownerId == request.auth.uid
+
+    && parent.isBranch == false
+
+    && parent.get('isRestricted', false) == false;
+}
+
     // PROPERTY MANAGEMENT
 
     
@@ -1933,16 +1961,15 @@ allow get, list: if activeUser()
 
   allow create: if isVerifiedOwner()
 
+    && validNormalPropertyCreation(roomId, request.resource.data)
+
     && validRoom(request.resource.data)
 
     && validOroquietaAddress(request.resource.data)
 
     && validPropertyCoordinates(request.resource.data)
 
-    && validPropertyCreationRelationship(roomId, request.resource.data)
-
     && !request.resource.data.keys().hasAny([
-      
       'moderationReason',
       'moderatedBy',
       'moderatedAt',
@@ -1953,21 +1980,13 @@ allow get, list: if activeUser()
       'boundaryVersion'
     ])
 
-    && request.resource.data.ownerId
-      == request.auth.uid
+    && request.resource.data.ownerId == request.auth.uid
 
-    && request.resource.data.ownerName
-      == currentUser().fullName
+    && request.resource.data.ownerName == currentUser().fullName
 
     && request.resource.data.ownerVerified == true
 
     && request.resource.data.isPublished == false
-
-    && request.resource.data.totalSlots is int
-
-    && request.resource.data.totalSlots >= 1
-
-    && request.resource.data.totalSlots <= 10000
 
     && request.resource.data.slotsAvailable
       == request.resource.data.totalSlots
@@ -1976,34 +1995,149 @@ allow get, list: if activeUser()
 
     && request.resource.data.walkingMinutes == 0
 
-    && request.resource.data.createdAt
-      == request.time
+    && request.resource.data.createdAt == request.time
 
-    && request.resource.data.updatedAt
-      == request.time
- && request.resource.data.get('isRestricted', false) == false;
+    && request.resource.data.updatedAt == request.time
+
+    && request.resource.data.get('isRestricted', false) == false;
+
+  allow create: if isVerifiedOwner()
+
+    && validBranchPropertyCreation(request.resource.data)
+
+    && validRoom(request.resource.data)
+
+    && validOroquietaAddress(request.resource.data)
+
+    && validPropertyCoordinates(request.resource.data)
+
+    && !request.resource.data.keys().hasAny([
+      'moderationReason',
+      'moderatedBy',
+      'moderatedAt',
+      'lastAdminActionId',
+      'lastBookingId',
+      'locationVerified',
+      'locationVerifiedAt',
+      'boundaryVersion'
+    ])
+
+    && request.resource.data.ownerId == request.auth.uid
+
+    && request.resource.data.ownerName == currentUser().fullName
+
+    && request.resource.data.ownerVerified == true
+
+    && request.resource.data.isPublished == false
+
+    && request.resource.data.slotsAvailable
+      == request.resource.data.totalSlots
+
+    && request.resource.data.distanceKm == 0
+
+    && request.resource.data.walkingMinutes == 0
+
+    && request.resource.data.createdAt == request.time
+
+    && request.resource.data.updatedAt == request.time
+
+    && request.resource.data.get('isRestricted', false) == false;
 
   // ==========================================
   // UPDATE PROPERTY
   // ==========================================
 
-  allow update: if (
+  allow update: if
+    isVerifiedOwner()
+    && resource.data.ownerId == request.auth.uid
+    && resource.data.get('isRestricted', false) == false
+    && resource.data.isPublished == false
+    && request.resource.data.isPublished == false
+    && request.resource.data.createdAt == resource.data.createdAt
+    && request.resource.data.updatedAt == request.time
+    && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+      'ownerId', 'ownerName', 'ownerVerified', 'isRestricted', 'isBranch',
+      'branchNumber', 'mainPropertyId', 'moderationReason', 'moderatedBy',
+      'moderatedAt', 'lastAdminActionId', 'lastBookingId', 'slotsAvailable',
+      'totalSlots', 'distanceKm', 'walkingMinutes', 'locationVerified',
+      'locationVerifiedAt', 'boundaryVersion'
+    ])
+    && validRoom(request.resource.data)
+    && validOroquietaAddress(request.resource.data)
+    && validPropertyCoordinates(request.resource.data);
 
-    // Ordinary verified owner updates.
+  allow update: if
+    isVerifiedOwner()
+    && resource.data.ownerId == request.auth.uid
+    && resource.data.get('isRestricted', false) == false
+    && resource.data.isPublished == false
+    && request.resource.data.isPublished == true
+    && request.resource.data.createdAt == resource.data.createdAt
+    && request.resource.data.updatedAt == request.time
+    && validOroquietaPublication(roomId, request.resource.data)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      'isPublished',
+      'updatedAt'
+    ]);
+
+  allow update: if
+    isVerifiedOwner()
+    && resource.data.ownerId == request.auth.uid
+    && resource.data.get('isRestricted', false) == false
+    && resource.data.isPublished == true
+    && request.resource.data.isPublished == true
+    && request.resource.data.createdAt == resource.data.createdAt
+    && request.resource.data.updatedAt == request.time
+    && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+      'ownerId', 'ownerName', 'ownerVerified', 'isRestricted', 'isBranch',
+      'branchNumber', 'mainPropertyId', 'moderationReason', 'moderatedBy',
+      'moderatedAt', 'lastAdminActionId', 'lastBookingId', 'slotsAvailable',
+      'totalSlots', 'distanceKm', 'walkingMinutes', 'locationVerified',
+      'locationVerifiedAt', 'boundaryVersion'
+    ])
+    && validRoom(request.resource.data)
+    && validOroquietaPublication(roomId, request.resource.data);
+
+  allow update: if
+    isOwner()
+    && resource.data.ownerId == request.auth.uid
+    && resource.data.isPublished == true
+    && request.resource.data.isPublished == false
+    && request.resource.data.updatedAt == request.time
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      'isPublished',
+      'updatedAt'
+    ]);
+
+  allow update: if
+    request.resource.data.diff(resource.data).affectedKeys().hasAny([
+      'isRestricted'
+    ])
+    && validPropertyModerationUpdate(roomId);
+
+  allow update: if
+    request.resource.data.diff(resource.data).affectedKeys().hasAny([
+      'slotsAvailable'
+    ])
+    && validBookingRoomUpdate(roomId);
+
+  allow update: if false && (
+
+    // Draft edit only. Publication checks are excluded from this path.
 
     isVerifiedOwner()
 
-    && resource.data.ownerId
-      == request.auth.uid
+    && resource.data.ownerId == request.auth.uid
 
-    && resource.data.get('isRestricted', false)
-      == false
+    && resource.data.get('isRestricted', false) == false
 
-    && request.resource.data.createdAt
-      == resource.data.createdAt
+    && resource.data.isPublished == false
 
-    && request.resource.data.updatedAt
-      == request.time
+    && request.resource.data.isPublished == false
+
+    && request.resource.data.createdAt == resource.data.createdAt
+
+    && request.resource.data.updatedAt == request.time
 
     && !request.resource.data.diff(resource.data)
       .affectedKeys().hasAny([
@@ -2034,15 +2168,100 @@ allow get, list: if activeUser()
 
     && validPropertyCoordinates(request.resource.data)
 
-    && validOroquietaPublication(
-      roomId,
-      request.resource.data
-    )
+  ) || (
+
+    // Publish: fail on location verification before expensive
+    // full-room validation.
+
+    isVerifiedOwner()
+
+    && resource.data.ownerId == request.auth.uid
+
+    && resource.data.get('isRestricted', false) == false
+
+    && resource.data.isPublished == false
+
+    && request.resource.data.isPublished == true
+
+    && request.resource.data.createdAt == resource.data.createdAt
+
+    && request.resource.data.updatedAt == request.time
+
+    && validOroquietaPublication(roomId, request.resource.data)
+
+    && !request.resource.data.diff(resource.data)
+      .affectedKeys().hasAny([
+        'ownerId',
+        'ownerName',
+        'ownerVerified',
+        'isRestricted',
+        'isBranch',
+        'branchNumber',
+        'mainPropertyId',
+        'moderationReason',
+        'moderatedBy',
+        'moderatedAt',
+        'lastAdminActionId',
+        'lastBookingId',
+        'slotsAvailable',
+        'totalSlots',
+        'distanceKm',
+        'walkingMinutes',
+        'locationVerified',
+        'locationVerifiedAt',
+        'boundaryVersion'
+      ])
+
+    && validRoom(request.resource.data)
 
   ) || (
 
-    // Allow owners to unpublish legacy properties,
-    // even if their location is no longer valid.
+    // Edit an already-published property without changing publication.
+
+    isVerifiedOwner()
+
+    && resource.data.ownerId == request.auth.uid
+
+    && resource.data.get('isRestricted', false) == false
+
+    && resource.data.isPublished == true
+
+    && request.resource.data.isPublished == true
+
+    && request.resource.data.createdAt == resource.data.createdAt
+
+    && request.resource.data.updatedAt == request.time
+
+    && !request.resource.data.diff(resource.data)
+      .affectedKeys().hasAny([
+        'ownerId',
+        'ownerName',
+        'ownerVerified',
+        'isRestricted',
+        'isBranch',
+        'branchNumber',
+        'mainPropertyId',
+        'moderationReason',
+        'moderatedBy',
+        'moderatedAt',
+        'lastAdminActionId',
+        'lastBookingId',
+        'slotsAvailable',
+        'totalSlots',
+        'distanceKm',
+        'walkingMinutes',
+        'locationVerified',
+        'locationVerifiedAt',
+        'boundaryVersion'
+      ])
+
+    && validRoom(request.resource.data)
+
+    && validOroquietaPublication(roomId, request.resource.data)
+
+  ) || (
+
+    // Allow owners to unpublish legacy properties.
 
     isOwner()
 
