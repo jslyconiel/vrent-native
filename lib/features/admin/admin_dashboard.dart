@@ -369,15 +369,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ),
           ),
           IconButton(
-            tooltip: 'Log out',
-            onPressed: _loggingOut ? null : _logout,
-            icon: const Icon(
-              Icons.logout_rounded,
-              color: Color(0xFFE57373),
-              size: 24,
-            ),
-          ),
-          IconButton(
             tooltip: 'Management menu',
             onPressed: _showWorkspaceMenu,
             icon: const Icon(Icons.grid_view_rounded, color: AppColors.gold),
@@ -854,23 +845,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
       const SizedBox(height: 20),
 
-      OutlinedButton.icon(
-        onPressed: _loggingOut ? null : _logout,
-        icon: const Icon(Icons.logout_rounded, color: Color(0xFFE57373)),
-        label: const Text(
-          'Log out',
-          style: TextStyle(
-            color: Color(0xFFE57373),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Color(0xFFE57373)),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-        ),
-      ),
-      const SizedBox(height: 26),
-
       Container(
         padding: const EdgeInsets.all(28),
         decoration: BoxDecoration(
@@ -973,12 +947,29 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
       const SizedBox(height: 24),
 
-      PremiumButton(
-        label: 'Sign out',
-        icon: Icons.logout,
-        outlined: true,
-        loading: _loggingOut,
-        onPressed: _loggingOut ? null : _logout,
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: _loggingOut ? null : _logout,
+          icon: const Icon(Icons.logout_rounded),
+          label: const Text('Sign out'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.error,
+            side: BorderSide(color: AppColors.error.withValues(alpha: 0.5)),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        ),
+      ),
+
+      const SizedBox(height: 10),
+
+      const Text(
+        'You will be returned to the sign-in screen.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.muted, fontSize: 12),
       ),
 
       const SizedBox(height: 30),
