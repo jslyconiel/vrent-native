@@ -494,6 +494,15 @@ void main() {
   // STORAGE SECURITY
   // ========================================
 
+  test('Shows an indeterminate indicator until upload progress is available', () {
+    final media = createMedia();
+    final upload = MediaUploadProgress.initial(media).copyWith(
+      stage: MediaUploadStage.uploading,
+    );
+    expect(upload.displayProgress, isNull);
+    expect(upload.copyWith(bytesSent: media.fileSize).displayProgress, 1);
+  });
+
   test('Rejects untrusted storage host', () async {
     final client = MockClient((_) async {
       fail('Unexpected storage request.');
@@ -615,6 +624,33 @@ void main() {
           (error) => error.code,
           'code',
           'INVALID_UPLOAD_METHOD',
+        ),
+      ),
+    );
+  });
+
+  test('Reports cloud storage upload timeouts', () async {
+    final client = MockClient((_) async {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      return http.Response('', 200);
+    });
+
+    addTearDown(client.close);
+
+    final storage = StorageUploadService(client: client);
+
+    await expectLater(
+      storage.upload(
+        authorization: authorization(),
+        bytes: createMedia().bytes,
+        contentType: 'image/jpeg',
+        timeout: const Duration(milliseconds: 1),
+      ),
+      throwsA(
+        isA<MediaApiException>().having(
+          (error) => error.code,
+          'code',
+          'UPLOAD_TIMEOUT',
         ),
       ),
     );

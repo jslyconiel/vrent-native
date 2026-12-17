@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class MediaConfig {
   MediaConfig._();
 
@@ -5,10 +7,26 @@ class MediaConfig {
   // API CONFIGURATION
   // ========================================
 
-  static const String apiBaseUrl = String.fromEnvironment(
+  static const String _configuredApiBaseUrl = String.fromEnvironment(
     'MEDIA_API_URL',
     defaultValue: '',
   );
+
+  static String get apiBaseUrl {
+    if (_configuredApiBaseUrl.trim().isNotEmpty) {
+      return _configuredApiBaseUrl.trim();
+    }
+    const useEmulators = bool.fromEnvironment('USE_FIREBASE_EMULATORS');
+    const useAdbReverse = bool.fromEnvironment('ANDROID_ADB_REVERSE');
+    if (kReleaseMode || !useEmulators) return '';
+    const lanHost = String.fromEnvironment('VRENT_LAN_HOST');
+    if (lanHost.isNotEmpty) return 'http://$lanHost:8787';
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android &&
+        !useAdbReverse) {
+      return 'http://10.0.2.2:8787';
+    }
+    return 'http://127.0.0.1:8787';
+  }
 
   static bool get isConfigured => apiBaseUrl.trim().isNotEmpty;
 

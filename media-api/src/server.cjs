@@ -193,6 +193,8 @@ app.get('/health', async (req, res) => {
     getLocationVerificationConfig();
 
   const freeTierGuard = await getStatus();
+  const { videoAvailability } = require('./services/video-availability-service.cjs');
+  const video = await videoAvailability.getStatus();
 
   res.json({
     success: true,
@@ -221,6 +223,10 @@ app.get('/health', async (req, res) => {
       allowed: freeTierGuard.allowed,
       checked: freeTierGuard.checked,
     },
+
+    videoEnabled: video.enabled,
+    videoChecked: video.checked,
+    videoDisabledReason: video.reason,
 
     locationVerificationEnabled:
       locationConfig.verificationEnabled,
@@ -401,9 +407,10 @@ async function start() {
       './config/upload-policy.cjs'
     );
 
-    const host = development
-      ? '127.0.0.1'
-      : '0.0.0.0';
+    // MEDIA_API_HOST=0.0.0.0 lets a phone on the same Wi-Fi reach a
+    // development server; by default development stays on loopback.
+    const host = process.env.MEDIA_API_HOST
+      || (development ? '127.0.0.1' : '0.0.0.0');
 
     app.listen(PORT, host, () => {
       console.log('');

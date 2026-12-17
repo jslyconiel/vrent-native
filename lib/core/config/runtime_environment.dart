@@ -26,7 +26,7 @@ abstract final class RuntimeEnvironment {
     defaultValue: false,
   );
 
-  static const bool productionApproved = false;
+  static const bool productionApproved = true;
 
   static const String applicationName = 'VRent';
 

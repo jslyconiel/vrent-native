@@ -1,6 +1,12 @@
 class MediaApiConfig {
   final bool uploadEnabled;
 
+  final String? uploadDisabledReason;
+
+  final bool videoEnabled;
+
+  final String? videoDisabledReason;
+
   final Map<String, dynamic> limits;
 
   final int maximumPropertyBytes;
@@ -13,6 +19,9 @@ class MediaApiConfig {
 
   const MediaApiConfig({
     required this.uploadEnabled,
+    this.uploadDisabledReason,
+    this.videoEnabled = false,
+    this.videoDisabledReason,
     required this.limits,
     required this.maximumPropertyBytes,
     required this.maximumPendingUploads,
@@ -21,8 +30,30 @@ class MediaApiConfig {
   });
 
   factory MediaApiConfig.fromMap(Map<String, dynamic> map) {
+    final freeTierGuard = map['freeTierGuard'];
+    final reasons = freeTierGuard is Map ? freeTierGuard['reasons'] : null;
+    final firstReason = reasons is List
+        ? reasons
+              .whereType<String>()
+              .map((reason) => reason.trim())
+              .firstWhere((reason) => reason.isNotEmpty, orElse: () => '')
+        : '';
+    final uploadEnabled = map['uploadEnabled'] == true;
+
     return MediaApiConfig(
-      uploadEnabled: map['uploadEnabled'] == true,
+      uploadEnabled: uploadEnabled,
+      videoEnabled: map['videoEnabled'] == true,
+      videoDisabledReason: map['videoDisabledReason'] is String
+          ? map['videoDisabledReason'] as String
+          : map.containsKey('videoEnabled')
+              ? null
+              : 'Update the media server to check video availability.',
+
+      uploadDisabledReason: uploadEnabled
+          ? null
+          : firstReason.isNotEmpty
+          ? firstReason
+          : 'Cloud storage is disabled by server configuration.',
 
       limits: Map<String, dynamic>.from(map['limits'] as Map),
 

@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../core/config/firebase_environment.dart';
 import '../../../core/media/media_config.dart';
 
 import '../models/media_api_exception.dart';
@@ -26,7 +27,7 @@ class MediaApiService {
 
   static const Duration _requestTimeout = Duration(seconds: 30);
 
-  static const Duration _completionTimeout = Duration(minutes: 5);
+  static const Duration _completionTimeout = Duration(minutes: 13);
 
   MediaApiService({
     http.Client? client,
@@ -118,7 +119,7 @@ class MediaApiService {
     final localDevelopment =
         !kReleaseMode &&
         parsed.scheme == 'http' &&
-        ['localhost', '127.0.0.1', '10.0.2.2'].contains(parsed.host);
+        FirebaseEnvironment.isDevelopmentHost(parsed.host);
 
     if (parsed.scheme != 'https' && !localDevelopment) {
       throw const MediaApiException(

@@ -41,6 +41,8 @@ const {
   '../services/free-tier-guard-service.cjs'
 );
 
+const { videoAvailability } = require('../services/video-availability-service.cjs');
+
 const router = express.Router();
 
 // ==========================================
@@ -115,6 +117,7 @@ router.get(
   async (req, res) => {
     try {
       const freeTierGuard = await getStatus();
+      const video = await videoAvailability.getStatus();
 
       return res.json({
         success: true,
@@ -125,6 +128,9 @@ router.get(
           freeTierGuard.allowed,
 
         freeTierGuard,
+
+        videoEnabled: video.enabled,
+        videoDisabledReason: video.reason,
 
         limits:
           MEDIA_LIMITS,
@@ -309,6 +315,17 @@ router.post(
         fileName,
         caption,
       } = req.body || {};
+
+      if (mediaType === 'video') {
+        const video = await videoAvailability.getStatus();
+        if (!video.enabled) {
+          return res.status(503).json({
+            success: false,
+            code: 'VIDEO_DISABLED',
+            message: video.reason,
+          });
+        }
+      }
 
       await assertUploadAllowed({
         mediaType,

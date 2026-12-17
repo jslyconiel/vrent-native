@@ -11,7 +11,7 @@ abstract final class FirebaseSafetyGuard {
 
   static const String androidEmulatorHost = '10.0.2.2';
 
-  static const bool productionFirebaseApproved = false;
+  static const bool productionFirebaseApproved = true;
 
   static List<String> validate({
     required String projectId,

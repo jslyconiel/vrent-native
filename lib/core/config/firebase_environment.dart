@@ -12,18 +12,38 @@ class FirebaseEnvironment {
     defaultValue: false,
   );
 
+  /// Physical Android device reaching the emulators through `adb reverse`.
+  static const bool useAdbReverse = bool.fromEnvironment('ANDROID_ADB_REVERSE');
+
+  /// Development machine's Wi-Fi address, for a phone on the same network
+  /// reaching the local emulators and Media API without a USB cable.
+  static const String lanHost = String.fromEnvironment('VRENT_LAN_HOST');
+
   static const int authPort = 9095;
   static const int firestorePort = 8085;
+
+  /// Hosts allowed to serve the local development APIs over plain HTTP.
+  static bool isDevelopmentHost(String candidate) {
+    if (const ['localhost', '127.0.0.1', '10.0.2.2'].contains(candidate)) {
+      return true;
+    }
+    return lanHost.isNotEmpty && candidate == lanHost;
+  }
 
   static late final Future<void> appCheckInit;
 
   static String get host {
+    if (lanHost.isNotEmpty) {
+      return lanHost;
+    }
+
     if (kIsWeb) {
       return '127.0.0.1';
     }
 
     if (defaultTargetPlatform == TargetPlatform.android) {
-      return '10.0.2.2';
+      // USB-connected physical devices use adb reverse to reach localhost.
+      return useAdbReverse ? '127.0.0.1' : '10.0.2.2';
     }
 
     return '127.0.0.1';
@@ -41,9 +61,21 @@ class FirebaseEnvironment {
       throw StateError('Firebase emulator mode is disabled in release builds.');
     }
 
-    await FirebaseAuth.instance.useAuthEmulator(host, authPort);
+    // The plugins rewrite 127.0.0.1 to 10.0.2.2 on Android, which only works
+    // inside the Android emulator. With adb reverse, 127.0.0.1 must be kept.
+    final automaticHostMapping = !useAdbReverse && lanHost.isEmpty;
 
-    FirebaseFirestore.instance.useFirestoreEmulator(host, firestorePort);
+    await FirebaseAuth.instance.useAuthEmulator(
+      host,
+      authPort,
+      automaticHostMapping: automaticHostMapping,
+    );
+
+    FirebaseFirestore.instance.useFirestoreEmulator(
+      host,
+      firestorePort,
+      automaticHostMapping: automaticHostMapping,
+    );
 
     await _initializeAppCheck(production: false);
 

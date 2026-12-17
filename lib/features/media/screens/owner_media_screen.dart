@@ -37,6 +37,8 @@ class OwnerMediaScreen extends StatefulWidget {
   // Only the listing form supplies the ID returned by saveProperty.
   final String? savedPropertyId;
   final VoidCallback? onFinishListing;
+  final VoidCallback? onPrevious;
+  final bool active;
 
   const OwnerMediaScreen({
     super.key,
@@ -44,6 +46,8 @@ class OwnerMediaScreen extends StatefulWidget {
     required this.room,
     this.savedPropertyId,
     this.onFinishListing,
+    this.onPrevious,
+    this.active = true,
   });
 
   @override
@@ -53,7 +57,9 @@ class OwnerMediaScreen extends StatefulWidget {
 class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   String get _propertyId => widget.savedPropertyId ?? widget.room.id;
   bool get _listingFlow => widget.onFinishListing != null;
+  final _videoPanelKey = GlobalKey<OwnerVideoPreparationPanelState>();
   bool _videoBusy = false;
+  bool _finalizing = false;
   bool _videoPrepared = false;
   bool _acting = false;
   bool _finishing = false;
@@ -73,13 +79,18 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
         .length;
 
     return OwnerVideoPreparationPanel(
-      key: ValueKey('owner-video-${widget.user.uid}-$_propertyId'),
+      key: _videoPanelKey,
       propertyId: _propertyId,
       existingVideoCount: existingVideoCount,
       maximumVideos: 2,
       enabled: _canPrepare,
       interactionLocked: _uploading || _picking || _acting,
-      uploadEnabled: _config?.uploadEnabled == true,
+      uploadEnabled: _config?.uploadEnabled == true &&
+          _config?.videoEnabled == true,
+      uploadDisabledReason: _quotaError ??
+          (_config?.uploadEnabled == true
+              ? _config?.videoDisabledReason
+              : _config?.uploadDisabledReason),
       onStateChanged: (busy, prepared) {
         if (!mounted || (_videoBusy == busy && _videoPrepared == prepared)) {
           return;
@@ -215,6 +226,8 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
 
     try {
       final config = await _api.getConfig();
+      if (!mounted || request != _quotaRequest) return;
+      setState(() => _config = config);
 
       final quota = await _api.getPropertyQuota(_propertyId);
 
@@ -421,8 +434,8 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   // UPLOAD PREPARED MEDIA
   // ========================================
 
-  Future<void> _uploadPrepared() async {
-    if (!_canUpload) return;
+  Future<bool> _uploadPrepared() async {
+    if (!_canUpload) return false;
 
     final items = List<PreparedMedia>.of(_prepared);
 
@@ -448,10 +461,10 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
         },
       );
 
-      if (!mounted) return;
+      if (!mounted) return false;
 
       final attemptedIds = result.items
-          .where((item) => item.isCompleted || item.isFailed || item.hasSession)
+          .where((item) => item.isCompleted || item.hasSession)
           .map((item) => item.media.id)
           .toSet();
 
@@ -465,8 +478,9 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
       });
 
       _notify(result.summary);
+      return result.allCompleted && result.totalItems == items.length;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) return false;
 
       // The server may have accepted a request
       // before a network failure occurred.
@@ -480,6 +494,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
         'Upload interrupted. Review the media library '
         'before selecting these files again.',
       );
+      return false;
     } finally {
       if (mounted) {
         setState(() {
@@ -510,8 +525,8 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
           actions: [
             if (_listingFlow)
               TextButton(
-                onPressed: widget.onFinishListing,
-                child: const Text('Close'),
+                onPressed: widget.onPrevious,
+                child: const Text('Previous'),
               ),
           ],
         ),
@@ -525,7 +540,14 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
     }
 
     return PopScope(
-      canPop: !_busy || _finishing,
+      canPop: !widget.active || _finishing ||
+          (!_listingFlow && !_busy && !_finalizing),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && widget.active && _listingFlow &&
+            !_busy && !_finalizing && !_finishing) {
+          widget.onPrevious?.call();
+        }
+      },
       child: Scaffold(
         backgroundColor: _midnight,
         appBar: AppBar(
@@ -534,7 +556,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
           elevation: 0,
           automaticallyImplyLeading: !_busy,
           title: Text(
-            _listingFlow ? 'Final step · Property media' : 'Property media',
+            _listingFlow ? 'Step 5 · Property media' : 'Property media',
           ),
           actions: [
             IconButton(
@@ -553,11 +575,11 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       FilledButton.icon(
-                        onPressed: _busy || _finishing
+                        onPressed: _busy || _finishing || _finalizing
                             ? null
-                            : (widget.room.isPublished
-                                  ? _finishListing
-                                  : _publishListing),
+                            : () => _completeWithUploads(
+                                publish: !widget.room.isPublished,
+                              ),
                         icon: _publishing
                             ? const SizedBox(
                                 width: 18,
@@ -573,8 +595,8 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                                     : Icons.public_rounded,
                               ),
                         label: Text(
-                          _publishing
-                              ? 'Publishing...'
+                          _finalizing || _publishing
+                              ? 'Saving...'
                               : widget.room.isPublished
                               ? 'Save & close'
                               : 'Save & publish',
@@ -584,6 +606,31 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                           foregroundColor: _midnight,
                           minimumSize: const Size.fromHeight(48),
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _busy || _finishing || _finalizing
+                                  ? null : widget.onPrevious,
+                              icon: const Icon(Icons.arrow_back),
+                              label: const Text('Previous'),
+                            ),
+                          ),
+                          if (!widget.room.isPublished) ...[
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _busy || _finishing || _finalizing
+                                    ? null
+                                    : () => _completeWithUploads(publish: false),
+                                icon: const Icon(Icons.save_outlined),
+                                label: const Text('Save draft'),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       if (!widget.room.isPublished) ...[
                         const SizedBox(height: 8),
@@ -598,7 +645,9 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                 ),
               )
             : null,
-        body: SafeArea(
+        body: AbsorbPointer(
+          absorbing: _finalizing && !_uploading && !_videoBusy,
+          child: SafeArea(
           child: StreamBuilder<List<PropertyMedia>>(
             stream: _mediaStream,
             builder: (context, snapshot) {
@@ -627,14 +676,14 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
                                 'are required to add media.',
                           ),
 
-                        if (!_integrationReady ||
-                            _config?.uploadEnabled != true)
+                        if (!_loadingQuota &&
+                            (!_integrationReady ||
+                                _config?.uploadEnabled != true))
                           _buildNotice(
                             icon: Icons.info_outline,
                             message:
-                                'Cloud uploads are currently '
-                                'disabled. You can prepare '
-                                'photographs for preview.',
+                                '${_quotaError ?? _config?.uploadDisabledReason ?? 'Cloud uploads are currently disabled.'} '
+                                'You can still prepare photographs for preview.',
                           ),
 
                         const SizedBox(height: 20),
@@ -718,6 +767,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
             },
           ),
         ),
+        ),
       ),
     );
   }
@@ -726,16 +776,73 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   // PREMIUM HEADER
   // ========================================
 
+  Future<void> _completeWithUploads({required bool publish}) async {
+    if (_busy || _finishing || _finalizing || !_canAccess) return;
+    setState(() => _finalizing = true);
+    try {
+      if (_prepared.isNotEmpty || _videoPrepared) {
+        if (_loadingQuota) {
+          _notify('Checking cloud storage. Please wait a moment.');
+          return;
+        }
+        if (_config?.uploadEnabled != true) {
+          _notify(_quotaError ?? _config?.uploadDisabledReason ??
+              'Cloud uploads are unavailable. Selected files are still here.');
+          return;
+        }
+        if (_videoPrepared && _config?.videoEnabled != true) {
+          _notify(_config?.videoDisabledReason ??
+              'Video uploads are currently unavailable.');
+          return;
+        }
+        if (_prepared.isNotEmpty && !await _uploadPrepared()) {
+          if (mounted) {
+            _notify('Some media was not uploaded. Review the upload summary and media library.');
+          }
+          return;
+        }
+        if (!mounted) return;
+        if (_videoPrepared) {
+          // Let the video panel receive the refreshed upload/lock state after
+          // the photograph batch before asking it to start.
+          await WidgetsBinding.instance.endOfFrame;
+          if (!mounted) return;
+          final panel = _videoPanelKey.currentState;
+          if (panel == null || !await panel.uploadPrepared()) {
+            if (mounted) {
+              _notify('Some videos were not uploaded. Review the video panel and media library.');
+            }
+            return;
+          }
+        }
+      }
+      if (!mounted) return;
+      if (publish) {
+        await _publishListing();
+      } else {
+        await _finishListing();
+      }
+    } finally {
+      if (mounted) setState(() => _finalizing = false);
+    }
+  }
+
+  bool get _hasUnfinishedMedia =>
+      _prepared.isNotEmpty ||
+      _videoPrepared ||
+      (_batchResult?.hasFailures ?? false) ||
+      (_videoPanelKey.currentState?.hasFailedUploads ?? false);
+
   Future<void> _finishListing() async {
     if (_busy || _finishing) return;
-    if (_prepared.isNotEmpty || _videoPrepared) {
+    if (_hasUnfinishedMedia) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Close without uploading selected files?'),
           content: const Text(
             'Your property and completed uploads are saved. '
-            'Unuploaded selections will be discarded.',
+            'Unuploaded or failed selections will not be included.',
           ),
           actions: [
             TextButton(
@@ -759,7 +866,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
   Future<void> _publishListing() async {
     if (_busy || _finishing) return;
 
-    if (_prepared.isNotEmpty || _videoPrepared) {
+    if (_hasUnfinishedMedia) {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -769,7 +876,7 @@ class _OwnerMediaScreenState extends State<OwnerMediaScreen> {
             style: TextStyle(color: _ivory),
           ),
           content: const Text(
-            'Your property details are saved. Unuploaded selections will '
+            'Your property details are saved. Unuploaded or failed files will '
             'not be included in the published listing.',
             style: TextStyle(color: _sage),
           ),

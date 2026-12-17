@@ -5,6 +5,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../core/config/firebase_environment.dart';
+import '../../../core/media/media_config.dart';
+
 import '../models/location_verification_status.dart';
 
 class LocationVerificationException implements Exception {
@@ -30,6 +33,9 @@ class LocationVerificationApi {
   static String get _resolvedBaseUrl {
     if (_configuredUrl.trim().isNotEmpty) {
       return _configuredUrl;
+    }
+    if (MediaConfig.apiBaseUrl.isNotEmpty) {
+      return MediaConfig.apiBaseUrl;
     }
 
     if (!kDebugMode) {
@@ -79,7 +85,7 @@ class LocationVerificationApi {
     final localDevelopment =
         kDebugMode &&
         base.scheme == 'http' &&
-        const ['localhost', '127.0.0.1', '10.0.2.2'].contains(base.host);
+        FirebaseEnvironment.isDevelopmentHost(base.host);
 
     if (base.scheme != 'https' && !localDevelopment) {
       throw const LocationVerificationException(

@@ -18,6 +18,7 @@ class OwnerVideoPreparationPanel extends StatefulWidget {
   // Temporary UI lock, unlike enabled (which represents access).
   final bool interactionLocked;
   final bool uploadEnabled;
+  final String? uploadDisabledReason;
   final void Function(bool busy, bool hasPrepared)? onStateChanged;
 
   const OwnerVideoPreparationPanel({
@@ -28,15 +29,16 @@ class OwnerVideoPreparationPanel extends StatefulWidget {
     this.enabled = true,
     this.interactionLocked = false,
     this.uploadEnabled = true,
+    this.uploadDisabledReason,
     this.onStateChanged,
   });
 
   @override
-  State<OwnerVideoPreparationPanel> createState() =>
-      _OwnerVideoPreparationPanelState();
+  OwnerVideoPreparationPanelState createState() =>
+      OwnerVideoPreparationPanelState();
 }
 
-class _OwnerVideoPreparationPanelState
+class OwnerVideoPreparationPanelState
     extends State<OwnerVideoPreparationPanel> {
   static const Color _midnight = Color(0xFF081F19);
   static const Color _forest = Color(0xFF102E25);
@@ -60,6 +62,8 @@ class _OwnerVideoPreparationPanelState
   double _workflowProgress = 0;
 
   int _requestId = 0;
+
+  bool get hasFailedUploads => _uploadResult?.hasFailures ?? false;
 
   int get _usedSlots => widget.existingVideoCount + _prepared.length;
 
@@ -365,9 +369,9 @@ class _OwnerVideoPreparationPanelState
     _reportState();
   }
 
-  Future<void> _uploadPrepared() async {
+  Future<bool> uploadPrepared() async {
     if (!_canInteract || !widget.uploadEnabled || _prepared.isEmpty) {
-      return;
+      return false;
     }
 
     final propertyId = widget.propertyId;
@@ -411,7 +415,7 @@ class _OwnerVideoPreparationPanelState
       );
 
       if (!mounted || propertyId != widget.propertyId) {
-        return;
+        return false;
       }
 
       setState(() {
@@ -419,7 +423,7 @@ class _OwnerVideoPreparationPanelState
 
         final attemptedIds = result.items
             .where(
-              (item) => item.isCompleted || item.isFailed || item.hasSession,
+              (item) => item.isCompleted || item.hasSession,
             )
             .map((item) => item.media.id)
             .toSet();
@@ -431,6 +435,7 @@ class _OwnerVideoPreparationPanelState
               '${result.failedItems} video upload(s) failed. Review the media library before selecting the files again.';
         }
       });
+      return result.allCompleted && result.totalItems == items.length;
     } catch (_) {
       if (mounted && propertyId == widget.propertyId) {
         setState(() {
@@ -438,6 +443,7 @@ class _OwnerVideoPreparationPanelState
           _error = 'Upload interrupted. Review the media library before selecting the videos again.';
         });
       }
+      return false;
     } finally {
       if (mounted) {
         setState(() {
@@ -955,6 +961,11 @@ class _OwnerVideoPreparationPanelState
       crossAxisAlignment: CrossAxisAlignment.stretch,
 
       children: [
+        if (!widget.uploadEnabled && widget.uploadDisabledReason != null)
+          _buildNotice(
+            icon: Icons.info_outline,
+            message: widget.uploadDisabledReason!,
+          ),
         if (_uploading)
           _buildNotice(
             icon: Icons.cloud_upload_outlined,
@@ -968,7 +979,9 @@ class _OwnerVideoPreparationPanelState
               child: LinearProgressIndicator(
                 value: item.stage == MediaUploadStage.completed
                     ? 1
-                    : item.transferProgress,
+                    : item.stage == MediaUploadStage.uploading && item.bytesSent == 0
+                        ? null
+                        : item.transferProgress,
                 backgroundColor: _border,
                 color: item.isFailed ? _danger : _gold,
                 minHeight: 7,
@@ -979,7 +992,7 @@ class _OwnerVideoPreparationPanelState
         FilledButton.icon(
           onPressed: !_canInteract || !widget.uploadEnabled || _prepared.isEmpty
               ? null
-              : _uploadPrepared,
+              : uploadPrepared,
           style: FilledButton.styleFrom(
             minimumSize: const Size(double.infinity, 52),
             backgroundColor: _gold,

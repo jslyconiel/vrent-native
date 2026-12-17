@@ -228,9 +228,11 @@ async function claimCompletion({
               : 'webp',
         });
 
+      // Allow the download, up to five minutes of video transcoding,
+      // and the finalized cloud upload before recovery can claim the work.
       const processingExpiresAt =
         Timestamp.fromMillis(
-          Date.now() + 5 * 60 * 1000
+          Date.now() + 12 * 60 * 1000
         );
 
       transaction.update(sessionRef, {

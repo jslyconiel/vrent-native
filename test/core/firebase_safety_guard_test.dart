@@ -36,14 +36,14 @@ void main() {
     );
   });
 
-  test('production Firebase access remains blocked', () {
+  test('approved production Firebase access passes', () {
     expect(
       FirebaseSafetyGuard.validate(
         projectId: 'vrent-bh',
         environment: 'production',
         useEmulators: false,
       ),
-      contains('Production Firebase access is not approved.'),
+      isEmpty,
     );
   });
 

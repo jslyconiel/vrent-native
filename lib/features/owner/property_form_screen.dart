@@ -56,6 +56,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   List<String>? _remoteLandmarks;
   String? _savedDraftId;
   Room? _mediaRoom;
+  bool _showMedia = false;
   bool _verifyingLocation = false;
   bool _locationVerified = false;
   bool _locationOutsideServiceArea = false;
@@ -251,7 +252,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     'Location details',
     'Pricing & availability',
     'Amenities & policies',
-    'Review & save',
+    'Property media',
   ];
 
   static const _stepDescriptions = [
@@ -259,7 +260,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     'Help renters understand the location.',
     'Configure your rental terms and capacity.',
     'Describe the living experience.',
-    'Review your listing, then continue to photos and publishing.',
+    'Add photos and videos, then save or publish.',
   ];
 
   static const _stepIcons = [
@@ -267,7 +268,7 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
     Icons.location_on_outlined,
     Icons.payments_outlined,
     Icons.checklist_rounded,
-    Icons.fact_check_outlined,
+    Icons.image_outlined,
   ];
 
   @override
@@ -541,7 +542,10 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
       return;
     }
 
-    if (_step < 4) {
+    if (_step == 3) {
+      FocusScope.of(context).unfocus();
+      _save();
+    } else if (_step < 4) {
       FocusScope.of(context).unfocus();
 
       setState(() => _step++);
@@ -699,7 +703,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
             previous?.isBranch ??
             (widget.branchNumber != null && widget.branchNumber! > 1),
         branchNumber: previous?.branchNumber ?? widget.branchNumber ?? 1,
-        mainPropertyId: previous?.mainPropertyId ?? widget.mainPropertyId ?? '',
+        mainPropertyId: previous?.mainPropertyId ??
+            _mediaRoom?.mainPropertyId ?? widget.mainPropertyId ?? '',
       );
 
       final propertyId = await _repository.saveProperty(
@@ -715,10 +720,18 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
 
       if (!mounted) return;
 
-      // Stay on the listing route. The secure media manager requires a
-      // persisted property ID; do not create another property to add media.
+      // Read the stored publication state and generated main property ID.
+      // Editing a published location can turn the listing into a draft.
+      final snapshot = await FirebaseFirestore.instance
+          .collection('rooms')
+          .doc(propertyId)
+          .get();
+      if (!mounted) return;
+      final data = snapshot.data();
+      if (data == null) throw StateError('Saved property could not be loaded.');
       setState(() {
-        _mediaRoom = previous?.isRestricted == true ? previous! : room;
+        _mediaRoom = Room.fromMap(snapshot.id, data);
+        _showMedia = true;
       });
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') {
@@ -752,18 +765,8 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   Widget build(BuildContext context) {
     final savedRoom = _mediaRoom;
     final savedId = _savedDraftId;
-    if (savedRoom != null && savedId != null) {
-      return OwnerMediaScreen(
-        key: ValueKey('listing-media-$savedId'),
-        user: widget.user,
-        room: savedRoom,
-        savedPropertyId: savedId,
-        onFinishListing: () => Navigator.of(context).pop(true),
-      );
-    }
-
     final busy = _saving;
-    return PopScope(
+    final form = PopScope(
       canPop: !busy,
       child: Scaffold(
         appBar: AppBar(
@@ -826,7 +829,28 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
         ),
       ),
     );
+
+    // Keep both parts mounted so going back retains selected media.
+    return IndexedStack(
+      index: _showMedia && savedRoom != null && savedId != null ? 1 : 0,
+      children: [
+        form,
+        if (savedRoom != null && savedId != null)
+          OwnerMediaScreen(
+            key: ValueKey('listing-media-$savedId'),
+            user: widget.user,
+            room: savedRoom,
+            savedPropertyId: savedId,
+            active: _showMedia,
+            onPrevious: () => setState(() => _showMedia = false),
+            onFinishListing: () => Navigator.of(context).pop(true),
+          )
+        else
+          const SizedBox.shrink(),
+      ],
+    );
   }
+
 
   Widget _header() {
     return Column(
@@ -1777,8 +1801,9 @@ class _PropertyFormScreenState extends State<PropertyFormScreen> {
   Widget _buildPrimaryAction() {
     if (_step < 4) {
       return PremiumButton(
-        label: 'Continue',
+        label: _step == 3 && _saving ? 'Preparing media...' : 'Continue',
         icon: Icons.arrow_forward_rounded,
+        loading: _step == 3 && _saving,
         onPressed: _saving
             ? null
             : () {

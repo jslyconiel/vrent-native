@@ -104,6 +104,48 @@ void main() {
     await service.getConfig();
   });
 
+  test('Reports why cloud uploads are disabled', () async {
+    final service = createService((_) async {
+      return jsonResponse({
+        ...configResponse(),
+        'freeTierGuard': {
+          'reasons': ['Cloudinary usage could not be verified.'],
+        },
+      });
+    });
+
+    final config = await service.getConfig();
+
+    expect(config.uploadEnabled, isFalse);
+    expect(
+      config.uploadDisabledReason,
+      'Cloudinary usage could not be verified.',
+    );
+  });
+
+  test('Reports video readiness independently of photo uploads', () async {
+    final service = createService((_) async {
+      return jsonResponse({
+        ...configResponse(),
+        'uploadEnabled': true,
+        'videoEnabled': false,
+        'videoDisabledReason': 'Video processing requires FFmpeg and ffprobe.',
+      });
+    });
+
+    final config = await service.getConfig();
+    expect(config.uploadEnabled, isTrue);
+    expect(config.videoEnabled, isFalse);
+    expect(config.videoDisabledReason, contains('FFmpeg'));
+  });
+
+  test('Older media servers fail closed for video availability', () async {
+    final service = createService((_) async => jsonResponse(configResponse()));
+    final config = await service.getConfig();
+    expect(config.videoEnabled, isFalse);
+    expect(config.videoDisabledReason, contains('Update the media server'));
+  });
+
   test('Rejects missing Firebase token', () async {
     final service = createService((_) async {
       fail('HTTP request should not be sent.');

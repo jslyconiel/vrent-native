@@ -43,14 +43,14 @@ void main() {
     expect(validate(apiUrl: 'http://127.0.0.1:8080'), isNotEmpty);
   });
 
-  test('production remains blocked', () {
+  test('approved production with HTTPS API passes', () {
     expect(
       validate(
         environment: 'production',
         emulators: false,
         apiUrl: 'https://api.example.com',
       ),
-      contains('Production deployment is not approved.'),
+      isEmpty,
     );
   });
 

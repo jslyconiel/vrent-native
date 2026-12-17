@@ -16,8 +16,6 @@ class StorageUploadService {
 
   final String? _allowedStorageHost;
 
-  static const Duration _uploadTimeout = Duration(minutes: 2);
-
   static const Set<String> _allowedFields = {
     'api_key',
     'timestamp',
@@ -151,6 +149,8 @@ class StorageUploadService {
 
     required String contentType,
 
+    Duration timeout = const Duration(minutes: 2),
+
     StorageProgressCallback? onProgress,
   }) async {
     _validateAuthorization(
@@ -197,7 +197,7 @@ class StorageUploadService {
         final streamed = await _client.send(request);
 
         return http.Response.fromStream(streamed);
-      })().timeout(_uploadTimeout);
+      })().timeout(timeout);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw MediaApiException(

@@ -111,7 +111,9 @@ class MediaUploadProgress {
         return 0;
 
       case MediaUploadStage.uploading:
-        return transferProgress;
+        // The HTTP client reports completion, but not intermediate bytes.
+        // Show an indeterminate indicator instead of a frozen 0%.
+        return bytesSent == 0 ? null : transferProgress;
 
       case MediaUploadStage.completed:
         return 1;

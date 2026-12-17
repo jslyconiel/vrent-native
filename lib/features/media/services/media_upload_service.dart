@@ -1,5 +1,7 @@
 import 'package:crypto/crypto.dart';
 
+import '../../../core/media/media_config.dart';
+
 import '../models/media_api_exception.dart';
 import '../models/media_api_models.dart';
 import '../models/media_batch_result.dart';
@@ -228,6 +230,10 @@ class MediaUploadService {
         bytes: media.bytes,
 
         contentType: media.contentType,
+
+        timeout: media.isVideo
+            ? MediaConfig.videoUploadTimeout
+            : MediaConfig.imageUploadTimeout,
 
         onProgress: (sent, total) {
           emit(progress.copyWith(bytesSent: sent, totalBytes: total));
